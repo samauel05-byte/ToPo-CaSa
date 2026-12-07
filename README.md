@@ -15,7 +15,7 @@ Desde la barra superior de cada módulo se puede **exportar un respaldo JSON** o
 
 ## Acceso y roles
 
-La app pide usuario y contraseña (contraseñas guardadas como hash SHA-256 con sal por usuario, bloqueo de 30 s tras 5 intentos fallidos, cierre por inactividad a los 30 min). Cuentas de demostración (también visibles en la pantalla de login):
+La app pide usuario y contraseña, con una pantalla de acceso de cortina deslizante (iniciar sesión / solicitar cuenta; las solicitudes quedan pendientes hasta que la jefatura las aprueba en Administración) (contraseñas guardadas como hash SHA-256 con sal por usuario, bloqueo de 30 s tras 5 intentos fallidos, cierre por inactividad a los 30 min). Cuentas de demostración (también visibles en la pantalla de login):
 
 | Usuario | Contraseña | Rol |
 |---|---|---|
