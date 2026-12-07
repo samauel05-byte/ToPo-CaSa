@@ -190,6 +190,7 @@ main>*{flex:none}main.enter>*{animation:rise .35s ease both}main.enter>*:nth-chi
  </main>
 </div>
 <dialog id="dlg"></dialog>
+<input type="file" id="file" accept=".csv,.txt" hidden>
 <div id="toast" role="status"></div>
 
 <style>
@@ -448,10 +449,10 @@ equipos(){const cnt=k=>S.EQ.filter(e=>e.estado===k).length;
  <div class="tw"><table><thead><tr><th>Código / serie</th><th>Instrumento</th><th>Estado</th><th>Responsable / ubicación</th><th>Próx. calibración</th><th></th></tr></thead><tbody>
  ${S.EQ.filter(hit).map(e=>{const d=daysTo(e.cal),cl=d<0?'bad':d<=30?'warn':'ok';return `<tr class="pick ${e.id===S.sel.e?'sel':''}" data-act="e-sel" data-id="${e.id}"><td><span class="code">${e.id}</span><div class="sm mono muted">${esc(e.serie)}</div></td><td><b>${esc(e.nom)}</b><div class="sm muted">${esc(e.cat)}</div></td><td>${pill(e.estado)}</td><td>${esc(e.resp)}</td><td class="mono" style="min-width:130px;${d<0?'color:var(--bad);font-weight:600':''}">${e.cal}${d<0?'<div class="sm">VENCIDA</div>':''}<div class="meter" style="margin:4px 0 0"><i style="width:${d<0?100:Math.max(4,Math.min(100,d/365*100))}%;background:var(--${cl})"></i></div></td><td><button class="btn" data-act="e-hist" data-id="${e.id}">Historial</button></td></tr>`}).join('')}
  </tbody></table></div>`},
-campo(){if(!S.LIB.length)return `<div class="bar"><button class="btn pri" data-act="c-imp">Importar CSV de puntos</button><input type="file" id="file" accept=".csv,.txt" hidden></div><div class="card empty">No hay libretas de campo. Importa un CSV con: punto, norte, este, cota, descripción.</div>`;const l=S.LIB[S.lib]||S.LIB[0];const xs=l.pts.map(p=>p[2]),ys=l.pts.map(p=>p[1]);const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+campo(){if(!S.LIB.length)return `<div class="bar"><button class="btn pri" data-act="c-imp">Importar CSV de puntos</button></div><div class="card empty">No hay libretas de campo. Importa un CSV con: punto, norte, este, cota, descripción.</div>`;const l=S.LIB[S.lib]||S.LIB[0];const xs=l.pts.map(p=>p[2]),ys=l.pts.map(p=>p[1]);const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
  const sx=x=>30+(x-x0)/((x1-x0)||1)*260,sy=y=>190-(y-y0)/((y1-y0)||1)*160;
  return `<div class="bar"><button class="btn pri" data-act="c-imp">Importar CSV de puntos</button><button class="btn ok" data-act="c-val">Validar datos</button><button class="btn" data-act="c-pt">+ Punto</button><button class="btn" data-act="c-note">Agregar nota</button><button class="btn" data-act="c-photo">Agregar foto</button><button class="btn" data-act="c-exp">Exportar CSV</button><button class="btn bad" data-act="c-del">Eliminar libreta</button>
- <label class="sm muted" for="lib">Libreta</label><select id="lib">${S.LIB.map((x,i)=>`<option value="${i}" ${i===S.lib?'selected':''}>${x.p} · ${esc(x.arch)}</option>`).join('')}</select><input type="file" id="file" accept=".csv,.txt" hidden></div>
+ <label class="sm muted" for="lib">Libreta</label><select id="lib">${S.LIB.map((x,i)=>`<option value="${i}" ${i===S.lib?'selected':''}>${x.p} · ${esc(x.arch)}</option>`).join('')}</select></div>
  <div class="split"><div class="card" style="padding:0"><div style="padding:14px 16px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><h2 style="margin:0">${esc(l.arch)}</h2><div class="sm muted">Proyecto ${l.p} · cargado ${l.fecha} · ${l.pts.length} puntos</div></div>${l.ok?'<button type="button" class="pill p-ok" data-act="c-val" title="Volver a validar las coordenadas">✓ Coordenadas validadas</button>':'<button type="button" class="pill p-warn" data-act="c-val" title="Validar las coordenadas ahora">Sin validar · Validar ahora</button>'}</div>
  <div style="overflow-x:auto"><table><thead><tr><th>Punto</th><th class="num">Norte (Y)</th><th class="num">Este (X)</th><th class="num">Cota (Z)</th><th>Descripción</th></tr></thead><tbody>
  ${l.pts.map(p=>`<tr><td class="code">${esc(p[0])}</td><td class="num mono">${(+p[1]).toFixed(3)}</td><td class="num mono">${(+p[2]).toFixed(3)}</td><td class="num mono">${(+p[3]).toFixed(3)} m</td><td>${esc(p[4])}</td></tr>`).join('')}</tbody></table></div></div>
@@ -617,7 +618,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-close]'))return
 document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='fEstado'){S.fEstado=t.value;render()}
  if(t.id==='lib'){S.lib=+t.value;render()}
- if(t.id==='file'&&t.files[0]){if(!canDo('c-imp'))return toast('Tu rol no permite importar datos');const f=t.files[0];f.text().then(tx=>{const pts=tx.split(/\r?\n/).map(l=>l.split(/[;,\t]/).map(c=>c.trim())).filter(c=>c.length>=4&&isFinite(+c[1])&&isFinite(+c[2])&&isFinite(+c[3])).map(c=>[c[0],+c[1],+c[2],+c[3],c[4]||'']);
+ if(t.id==='file'&&t.files[0]){if(!canDo('c-imp'))return toast('Tu rol no permite importar datos');const f=t.files[0];f.text().then(tx=>{t.value='';const pts=tx.replace(/^\uFEFF/,'').split(/\r?\n/).map(l=>{const sep=l.includes(';')?';':l.includes('\t')?'\t':l.includes(',')?',':/\s+/;const dc=sep===';'||sep==='\t'||sep===/\s+/;return l.trim().split(sep).map(c=>{c=c.trim();return dc&&/^-?\d+,\d+$/.test(c)?c.replace(',','.'):c})}).filter(c=>c.length>=4&&isFinite(+c[1])&&isFinite(+c[2])&&isFinite(+c[3])).map(c=>[c[0],+c[1],+c[2],+c[3],c[4]||'']);
   if(!pts.length)return toast('No se encontraron puntos. Formato: punto, norte, este, cota, descripción');
   S.LIB.push({p:S.sel.p||S.P[0].id,arch:f.name,fecha:iso(T0),ok:false,notas:'Archivo importado. Pendiente de validar.',fotos:[],pts});S.lib=S.LIB.length-1;log('Datos de campo',`Importó ${f.name} (${pts.length} puntos)`);toast(`${pts.length} puntos importados`);render()})}});
 $('#q').addEventListener('input',e=>{S.q=e.target.value.trim().toLowerCase();render()});
