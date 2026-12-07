@@ -187,6 +187,7 @@ main>*{flex:none}main.enter>*{animation:rise .35s ease both}main.enter>*:nth-chi
 <dialog id="dlg"></dialog>
 <div id="toast" role="status"></div>
 
+<script src="config.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -201,6 +202,7 @@ const PCL={'Solicitado':'','Aprobado':'p-info','Programado':'p-info','En campo':
  'Inactivo':'p-bad','Alta':'p-bad','Media':'p-warn','Normal':'','Baja':''};
 const pill=t=>`<span class="pill ${PCL[t]||''}">${esc(t)}</span>`;
 
+const CFG=window.TOPOCASA_CONFIG||{},CLOUD=!!(CFG.url&&CFG.key);
 const S={sel:{p:'LEV-2026-001',e:null,pl:null},q:'',fEstado:'',lib:0,tab:'usuarios',
 cat:{tipos:['Levantamiento planimétrico y altimétrico','Replanteo de obra civil','Deslinde y subdivisión parcelaria','Fotogrametría con dron RTK','Nivelación geométrica de precisión','Levantamiento batimétrico'],
  ubic:['Parcela 14-B, Sector Norte','Lotificación Los Almendros','Tramo vial km 12–18','Finca La Ceiba','Solar comercial Av. Central','Canal de riego Ramal 3'],
@@ -247,13 +249,13 @@ PER:[
 USR:[{u:'jefe.topo',n:'Jefatura de Topografía',rol:'Jefe de departamento'},{u:'aperalta',n:'Top. Andrés Peralta',rol:'Topógrafo'},{u:'lreynoso',n:'Arq. Laura Reynoso',rol:'Dibujante'},{u:'gerencia',n:'Gerencia de Proyectos',rol:'Solo consulta'}],
 AUD:[]};
 const now=()=>{const d=new Date();return iso(d)+' '+d.toTimeString().slice(0,5)};
-const log=(mod,txt,u=CUR?.u||'sistema')=>{S.AUD.unshift({u,txt,mod,t:now()});if(S.AUD.length>300)S.AUD.length=300};
+const log=(mod,txt,u=CUR?.u||'sistema')=>{if(CLOUD&&CUR&&sb)sb.from('bitacora').insert({modulo:mod,texto:txt}).then(()=>{});S.AUD.unshift({u,txt,mod,t:now()});if(S.AUD.length>300)S.AUD.length=300};
 S.AUD.push({u:'lreynoso',txt:'Subió la versión 1.2 del plano PL-089-02',mod:'Gabinete y planos',t:plus(-1)+' 16:42'},{u:'aperalta',txt:'Importó Levantamiento_Parcela14B.csv',mod:'Datos de campo',t:plus(-1)+' 08:45'},{u:'jefe.topo',txt:'Confirmó la salida SAL-101 para LEV-2026-001',mod:'Programación',t:plus(-2)+' 14:15'});
 
 /* Persistencia local: los datos viven en localStorage del navegador. Si no hay nada guardado se usa la semilla de ejemplo. */
 const KEY='topocasa.v1',DATA=['P','SAL','EQ','LIB','PL','DOC','PER','USR','AUD','cat'];
-(function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j)DATA.forEach(k=>{if(j[k]!==undefined)S[k]=j[k]})}catch(e){}})();
-function save(){try{const o={};DATA.forEach(k=>o[k]=S[k]);localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}}
+if(!CLOUD)(function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j)DATA.forEach(k=>{if(j[k]!==undefined)S[k]=j[k]})}catch(e){}})();
+function save(){if(CLOUD)return scheduleSync();try{const o={};DATA.forEach(k=>o[k]=S[k]);localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}}
 
 /* ===== Autenticación y roles (en el navegador) ===== */
 const SESS='topocasa.sess',TK='topocasa.theme';let CUR=null;
@@ -282,6 +284,57 @@ function mapSVG(){const pts=S.P.map(p=>{const m=/E\s*([\d ]+\.?\d*)\s*·\s*N\s*(
  const es=pts.map(x=>x.e),ns=pts.map(x=>x.n),e0=Math.min(...es),e1=Math.max(...es),n0=Math.min(...ns),n1=Math.max(...ns),sx=e=>40+(e-e0)/((e1-e0)||1)*320,sy=n=>190-(n-n0)/((n1-n0)||1)*150;
  return `<svg viewBox="0 0 400 220" width="100%" role="img" aria-label="Ubicación relativa de los proyectos"><rect x="10" y="10" width="380" height="200" rx="8" fill="var(--bg)" stroke="var(--line)"/>${[1,2,3].map(i=>`<line x1="${10+i*95}" y1="10" x2="${10+i*95}" y2="210" stroke="var(--line)" stroke-dasharray="2 4"/><line x1="10" y1="${10+i*50}" x2="390" y2="${10+i*50}" stroke="var(--line)" stroke-dasharray="2 4"/>`).join('')}
  ${pts.map(x=>`<g><title>${esc(x.p.id)} · ${esc(x.p.estado)}</title>${x.p.estado==='En campo'?`<circle class="pulse" cx="${sx(x.e)}" cy="${sy(x.n)}" r="4"/>`:''}<circle cx="${sx(x.e)}" cy="${sy(x.n)}" r="5" fill="${ECOL[x.p.estado]}" stroke="var(--surface)" stroke-width="1.5"/><text x="${sx(x.e)+8}" y="${sy(x.n)+3}">${x.p.id.slice(-3)}</text></g>`).join('')}<text x="390" y="206" text-anchor="end">Este →</text><text x="16" y="24">Norte ↑</text></svg>`}
+
+/* ===== Modo nube (Supabase): datos compartidos, login real y tiempo real ===== */
+let sb=null,SNAP=new Map(),syncT=null,syncing=false,dirty=false,rtOn=false,rtT=null,myRole=null;
+if(CLOUD){S.USR=[];S.AUD=[]}
+const DATA2=['P','SAL','EQ','LIB','PL','DOC','PER','cat'];
+const mail=u=>u.toLowerCase()+'@topocasa.app';
+const loadSb=()=>window.supabase?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+const KINDS={P:'proyecto',SAL:'salida',EQ:'equipo',LIB:'libreta',PL:'plano',DOC:'documento',PER:'persona'};
+const KEYS={P:x=>x.id,SAL:x=>x.id,EQ:x=>x.id,LIB:x=>x._id||(x._id=crypto.randomUUID()),PL:x=>x.id,DOC:x=>x.id,PER:x=>x.n};
+function rows(){const m=new Map(),add=(kind,id,data)=>m.set(kind+'|'+id,{kind,id:String(id),data});
+ for(const [k,kind] of Object.entries(KINDS))S[k].forEach(x=>{if(k==='P'){const {c,pres,fact,...rest}=x;add(kind,x.id,rest);if(myRole==='Jefe de departamento')add('costo',x.id,{c,pres,fact})}else add(kind,KEYS[k](x),x)});
+ ['tipos','ubic','brig'].forEach(c=>add('catalogo',c,{list:S.cat[c]}));return m}
+const snap=m=>new Map([...m].map(([k,r])=>[k,JSON.stringify(r.data)]));
+async function loadAll(){const [e,p,b]=await Promise.all([sb.from('entities').select('kind,id,data'),sb.from('profiles').select('*'),sb.from('bitacora').select('*').order('created_at',{ascending:false}).limit(150)]);
+ if(e.error)throw e.error;if(p.error)throw p.error;
+ const by={};(e.data||[]).forEach(r=>(by[r.kind]??=[]).push(r));
+ const cmp=(a,b)=>String(a).localeCompare(String(b));
+ for(const [k,kind] of Object.entries(KINDS))S[k]=(by[kind]||[]).map(r=>r.data);
+ S.P.sort((a,b)=>cmp(a.id,b.id));S.SAL.sort((a,b)=>cmp(a.id,b.id));S.EQ.sort((a,b)=>cmp(a.id,b.id));S.PL.sort((a,b)=>cmp(a.id,b.id));S.PER.sort((a,b)=>cmp(a.n,b.n));
+ S.DOC.sort((a,b)=>cmp(b.id,a.id));S.LIB.sort((a,b)=>cmp(a.fecha+a._id,b.fecha+b._id));
+ const cost=new Map((by.costo||[]).map(r=>[r.id,r.data]));
+ S.P.forEach(x=>{const c=cost.get(x.id);x.c=c?.c||[0,0,0,0];x.pres=c?.pres||0;x.fact=c?.fact||'Sin presupuesto'});
+ (by.catalogo||[]).forEach(r=>{if(r.data?.list)S.cat[r.id]=r.data.list});
+ S.USR=(p.data||[]).map(x=>({id:x.id,u:x.username,n:x.nombre,rol:x.rol,act:x.activo,pend:x.pendiente})).sort((a,b)=>cmp(a.u,b.u));
+ S.AUD=(b.data||[]).map(x=>({u:x.user_name||'sistema',txt:x.texto,mod:x.modulo,t:new Date(x.created_at).toLocaleString('sv-SE').slice(0,16)}));
+ const uid=(await sb.auth.getSession()).data.session?.user?.id;const me=S.USR.find(x=>x.id===uid);myRole=me&&me.act&&!me.pend?me.rol:null;
+ if(CUR){const m=S.USR.find(x=>x.id===CUR.id);if(m)CUR=m}
+ if(S.lib>=S.LIB.length)S.lib=0;
+ SNAP=snap(rows())}
+function scheduleSync(){if(!CLOUD||!CUR)return;dirty=true;clearTimeout(syncT);syncT=setTimeout(doSync,350)}
+async function doSync(){if(syncing){return scheduleSync()}syncing=true;dirty=false;
+ try{const cur=rows(),up=[],del=[];
+  cur.forEach((r,k)=>{if(SNAP.get(k)!==JSON.stringify(r.data))up.push({kind:r.kind,id:r.id,data:r.data})});
+  SNAP.forEach((_,k)=>{if(!cur.has(k)){const i=k.indexOf('|');del.push({kind:k.slice(0,i),id:k.slice(i+1)})}});
+  if(up.length){const {error}=await sb.from('entities').upsert(up);if(error)throw error}
+  for(const d of del){const {error}=await sb.from('entities').delete().match(d);if(error)throw error}
+  SNAP=snap(cur)}
+ catch(e){toast('No se pudo guardar el cambio (sin permiso o sin conexión). Se restauraron los datos.');try{await loadAll();render()}catch(_){}}
+ finally{syncing=false}}
+function rt(){clearTimeout(rtT);rtT=setTimeout(async()=>{if(!CUR)return;if(syncing||dirty||$('#dlg').open)return rt();
+ try{await loadAll();if(!S.USR.some(x=>x.id===CUR.id)||!CUR.act||CUR.pend){A.logout();return}render()}catch(e){}},600)}
+function subscribe(){if(rtOn)return;rtOn=true;const ch=sb.channel('topocasa');['entities','bitacora','profiles'].forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t},rt));ch.subscribe()}
+async function cloudLogin(name,pass){const {data,error}=await sb.auth.signInWithPassword({email:mail(name),password:pass});
+ if(error)return{err:'Usuario o contraseña incorrectos.'};
+ await loadAll();const me=S.USR.find(u=>u.id===data.user.id);
+ if(!me||me.pend){await sb.auth.signOut();return{err:'Tu solicitud está pendiente de aprobación por la jefatura.'}}
+ if(me.act===false){await sb.auth.signOut();return{err:'Usuario desactivado. Contacta a la jefatura.'}}
+ return{me}}
+async function upd(u,patch,ok){const {error}=await sb.from('profiles').update(patch).eq('id',u.id);
+ if(error)return toast(/jefe activo/.test(error.message)?'Debe quedar al menos un jefe activo':'No se pudo guardar el cambio');
+ await loadAll();toast(ok)}
 
 const proj=id=>S.P.find(p=>p.id===id);
 const costo=p=>p.c.reduce((a,b)=>a+b,0);
@@ -447,29 +500,37 @@ const A={
 'tab'(d){S.tab=d.id},
 'u-new'(){form('Nuevo usuario',[{id:'u',label:'Usuario',req:1},{id:'n',label:'Nombre completo',req:1},{id:'rol',label:'Rol',type:'select',options:Object.keys(ROLES),wide:1},{id:'pw',label:'Contraseña inicial (mín. 8)',type:'password',req:1,wide:1}],async v=>{
  if(!/^[a-z0-9._-]{3,20}$/i.test(v.u))return toast('Usuario: 3 a 20 caracteres (letras, números, . _ -)');
- if(S.USR.some(x=>x.u.toLowerCase()===v.u.toLowerCase()))return toast('Ese usuario ya existe');
  if(v.pw.length<8)return toast('La contraseña debe tener al menos 8 caracteres');
+ if(CLOUD){const {data,error}=await sb.functions.invoke('usuarios',{body:{action:'create',username:v.u,nombre:v.n,rol:v.rol,password:v.pw}});if(error||!data?.ok)return toast(data?.error||'No se pudo crear el usuario');await loadAll();log('Administración',`Creó el usuario ${v.u} (${v.rol})`);return toast('Usuario creado')}
+ if(S.USR.some(x=>x.u.toLowerCase()===v.u.toLowerCase()))return toast('Ese usuario ya existe');
  S.USR.push({u:v.u,n:v.n,rol:v.rol,act:true,h:await pwh(v.u,v.pw)});log('Administración',`Creó el usuario ${v.u} (${v.rol})`);toast('Usuario creado')},'Crear')},
-'u-edit'(d){const u=S.USR.find(x=>x.u===d.id);form('Editar '+u.u,[{id:'n',label:'Nombre completo',value:u.n,req:1,wide:1},{id:'rol',label:'Rol',type:'select',options:Object.keys(ROLES),value:u.rol,wide:1}],v=>{
+'u-edit'(d){const u=S.USR.find(x=>x.u===d.id);form('Editar '+u.u,[{id:'n',label:'Nombre completo',value:u.n,req:1,wide:1},{id:'rol',label:'Rol',type:'select',options:Object.keys(ROLES),value:u.rol,wide:1}],async v=>{
  if(u.rol==='Jefe de departamento'&&v.rol!==u.rol&&jefes()<2)return toast('Debe quedar al menos un jefe activo');
+ if(CLOUD){await upd(u,{nombre:v.n,rol:v.rol},'Usuario actualizado');return log('Administración',`Editó el usuario ${u.u} (${v.rol})`)}
  Object.assign(u,{n:v.n,rol:v.rol});log('Administración',`Editó el usuario ${u.u} (${u.rol})`);toast('Usuario actualizado')})},
 'u-pass'(d){const u=S.USR.find(x=>x.u===d.id);form('Nueva contraseña para '+u.u,[{id:'pw',label:'Contraseña (mín. 8)',type:'password',req:1,wide:1}],async v=>{
- if(v.pw.length<8)return toast('La contraseña debe tener al menos 8 caracteres');u.h=await pwh(u.u,v.pw);log('Seguridad',`Restableció la contraseña de ${u.u}`);toast('Contraseña actualizada')},'Guardar')},
-'u-tog'(d){const u=S.USR.find(x=>x.u===d.id);if(u===CUR)return toast('No puedes desactivar tu propia cuenta');
+ if(v.pw.length<8)return toast('La contraseña debe tener al menos 8 caracteres');
+ if(CLOUD){const {data,error}=await sb.functions.invoke('usuarios',{body:{action:'reset',user_id:u.id,password:v.pw}});if(error||!data?.ok)return toast(data?.error||'No se pudo cambiar la contraseña')}
+ else u.h=await pwh(u.u,v.pw);
+ log('Seguridad',`Restableció la contraseña de ${u.u}`);toast('Contraseña actualizada')},'Guardar')},
+'u-tog'(d){const u=S.USR.find(x=>x.u===d.id);if(u===CUR||u.id&&u.id===CUR.id)return toast('No puedes desactivar tu propia cuenta');
  if(u.act!==false&&u.rol==='Jefe de departamento'&&jefes()<2)return toast('Debe quedar al menos un jefe activo');
- u.act=u.act===false;delete u.pend;log('Administración',`${u.act?'Activó':'Desactivó'} al usuario ${u.u}`);toast(u.act?'Usuario activado':'Usuario desactivado')},
+ const nuevo=u.act===false;
+ if(CLOUD){upd(u,{activo:nuevo,pendiente:false},nuevo?'Usuario activado':'Usuario desactivado');return log('Administración',`${nuevo?'Activó':'Desactivó'} al usuario ${u.u}`)}
+ u.act=nuevo;delete u.pend;log('Administración',`${u.act?'Activó':'Desactivó'} al usuario ${u.u}`);toast(u.act?'Usuario activado':'Usuario desactivado')},
 'mypass'(){form('Cambiar mi contraseña',[{id:'a',label:'Contraseña actual',type:'password',req:1,wide:1},{id:'n',label:'Nueva contraseña (mín. 8)',type:'password',req:1,wide:1},{id:'r',label:'Repetir nueva contraseña',type:'password',req:1,wide:1}],async v=>{
- if(await pwh(CUR.u,v.a)!==CUR.h)return toast('La contraseña actual no es correcta');
  if(v.n.length<8)return toast('La nueva contraseña debe tener al menos 8 caracteres');if(v.n!==v.r)return toast('Las contraseñas no coinciden');
- CUR.h=await pwh(CUR.u,v.n);log('Seguridad','Cambió su contraseña');toast('Contraseña actualizada')},'Cambiar')},
-'logout'(){if(CUR)log('Seguridad','Cerró sesión');sessionStorage.removeItem(SESS);CUR=null;gate()},
+ if(CLOUD){const {error:e1}=await sb.auth.signInWithPassword({email:mail(CUR.u),password:v.a});if(e1)return toast('La contraseña actual no es correcta');const {error}=await sb.auth.updateUser({password:v.n});if(error)return toast('No se pudo cambiar la contraseña')}
+ else{if(await pwh(CUR.u,v.a)!==CUR.h)return toast('La contraseña actual no es correcta');CUR.h=await pwh(CUR.u,v.n)}
+ log('Seguridad','Cambió su contraseña');toast('Contraseña actualizada')},'Cambiar')},
+'logout'(){if(CUR)log('Seguridad','Cerró sesión');if(CLOUD)sb.auth.signOut();else sessionStorage.removeItem(SESS);CUR=null;myRole=null;gate()},
 'theme'(){const dark=matchMedia('(prefers-color-scheme:dark)').matches,cur=localStorage.getItem(TK)||(dark?'dark':'light');localStorage.setItem(TK,cur==='dark'?'light':'dark');applyTheme()},
 'view'(d){S.view=d.id},
 'r-csv'(){const q=x=>'"'+String(x).replace(/"/g,'""')+'"',rows=[['Código','Cliente','Tipo','Ubicación','Estado','Brigada','Entrega','Costo real','Presupuesto']].concat(S.P.map(p=>[p.id,p.cliente,p.tipo,p.ubic,p.estado,p.brig||'',p.entrega,costo(p),p.pres]));
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'}));a.download='proyectos-'+iso(T0)+'.csv';a.click();toast('CSV descargado')},
 'cat-add'(d){form('Agregar al catálogo',[{id:'x',label:'Nombre',req:1,wide:1}],v=>{if(v.x){S.cat[d.id].push(v.x);log('Administración',`Agregó «${v.x}» al catálogo`)}},'Agregar')},
 'campo'(){const ab=S.P.filter(p=>p.estado==='En campo'||p.estado==='Programado').map(p=>p.id);if(!ab.length)return toast('No hay proyectos en campo');form('Modo campo · reporte rápido de brigada',[{id:'p',label:'Proyecto en ejecución',type:'select',options:ab,wide:1},{id:'pts',label:'Puntos levantados hoy',type:'number',value:48},{id:'h',label:'Horas de brigada',type:'number',value:6},{id:'n',label:'Bitácora rápida',type:'textarea',value:'Avance sin novedades.',wide:1}],v=>{const p=proj(v.p);p.horas+=+v.h||0;p.obs=v.n||p.obs;log('Modo campo',`Reporte de ${v.p}: ${v.pts} puntos, ${v.h} h`,'aperalta');toast('Reporte de campo guardado')})},
-'exportar'(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([localStorage.getItem(KEY)||'{}'],{type:'application/json'}));a.download='topogestion-respaldo-'+iso(T0)+'.json';a.click();toast('Respaldo descargado')},
+'exportar'(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([CLOUD?JSON.stringify(Object.fromEntries(DATA2.map(k=>[k,S[k]]))):(localStorage.getItem(KEY)||'{}')],{type:'application/json'}));a.download='topogestion-respaldo-'+iso(T0)+'.json';a.click();toast('Respaldo descargado')},
 'reset'(){if(confirm('Se borrarán todos los cambios y se restablecerán los datos de ejemplo. ¿Continuar?')){localStorage.removeItem(KEY);location.reload()}},
 'alertas'(){info('Alertas operativas',`<div class="list">${alertHTML(alertas())}</div>`)}
 };
@@ -493,20 +554,22 @@ function render(){if(!CUR)return;let r=location.hash.slice(1);if(!V[r]||!allowed
  $('#who').innerHTML=`<div class="av">${esc(CUR.n.replace(/^(Top\.|Arq\.)\s/,'').split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase())}</div><div class="wm"><b>${esc(CUR.u)}</b><div class="sm muted">${esc(CUR.rol)}</div></div><div class="wb"><button class="btn" data-act="mypass">Contraseña</button><button class="btn" data-act="logout">Salir</button></div>`;
  $('#bell').textContent=`Alertas (${alertas().length})`;
  save();
- $('#main').innerHTML=(CUR.rol==='Jefe de departamento'?`<div class="demo">Los datos se guardan en este navegador. <button class="btn" data-act="exportar">Exportar respaldo</button> <button class="btn bad" data-act="reset">Restablecer datos de ejemplo</button></div>`:'')+V[r]();
+ $('#main').innerHTML=(CUR.rol==='Jefe de departamento'?`<div class="demo">${CLOUD?'Conectado a la nube: los cambios se comparten en tiempo real.':'Modo local: los datos se guardan en este navegador.'} <button class="btn" data-act="exportar">Exportar respaldo</button>${CLOUD?'':' <button class="btn bad" data-act="reset">Restablecer datos de ejemplo</button>'}</div>`:'')+V[r]();
  document.querySelectorAll('button[data-act]').forEach(b=>{if(!canDo(b.dataset.act)){b.disabled=true;b.title='Tu rol no permite esta acción'}});
  $('#main').classList.toggle('enter',S.lastR!==r);if(S.lastR!==r){S.lastR=r;countUp()}}
 function gate(){const lock=!CUR;$('#login').hidden=!lock;document.querySelectorAll('.side,.work').forEach(e=>e.inert=lock);if(lock){$('#dlg').open&&$('#dlg').close();S.lastR=null;$('#lu').value='';$('#lp').value='';switchMode('signin',true);swLock=false;$('#lu').focus()}else render();bump()}
 let idle;function bump(){clearTimeout(idle);if(CUR)idle=setTimeout(()=>{if(CUR){A.logout();toast('Sesión cerrada por inactividad')}},30*60e3)}
 ['click','keydown'].forEach(ev=>addEventListener(ev,bump));
 let fails=0,lockUntil=0;
-$('#lf').addEventListener('submit',async e=>{e.preventDefault();const err=$('#lerr'),name=$('#lu').value.trim();
+$('#lf').addEventListener('submit',async e=>{e.preventDefault();const err=$('#lerr'),name=$('#lu').value.trim(),pass=$('#lp').value;
  if(Date.now()<lockUntil){err.textContent=`Demasiados intentos. Espera ${Math.ceil((lockUntil-Date.now())/1000)} s.`;return}
- const u=S.USR.find(x=>x.u.toLowerCase()===name.toLowerCase()),h=await pwh(name,$('#lp').value);
- if(!u||u.h!==h||u.act===false){fails++;if(fails>=5){lockUntil=Date.now()+30000;fails=0}err.classList.remove('lok');err.textContent=u&&u.h===h&&u.pend?'Tu solicitud está pendiente de aprobación por la jefatura.':u&&u.h===h&&u.act===false?'Usuario desactivado. Contacta a la jefatura.':'Usuario o contraseña incorrectos.';log('Seguridad',`Intento fallido de acceso (${name.slice(0,30)})`,'sistema');save();return}
- fails=0;err.textContent='';CUR=u;sessionStorage.setItem(SESS,u.u);log('Seguridad','Inició sesión');if(!allowed(location.hash.slice(1)))location.hash='panel';gate()});
-$('#demoacc').innerHTML=S.USR.filter(u=>SEEDPW[u.u]).map(u=>`<button type="button" class="btn" data-fill="${esc(u.u)}"><span><b>${esc(u.u)}</b> · ${esc(u.rol)}</span><span class="mono">${esc(SEEDPW[u.u])}</span></button>`).join('');
-$('#demoacc').addEventListener('click',e=>{const b=e.target.closest('[data-fill]');if(b){$('#lu').value=b.dataset.fill;$('#lp').value=SEEDPW[b.dataset.fill];$('#lp').focus()}});
+ let u=null,msg='Usuario o contraseña incorrectos.';
+ if(CLOUD){try{const r=await cloudLogin(name,pass);u=r.me||null;if(r.err)msg=r.err}catch(x){msg='No se pudo conectar con el servidor.'}}
+ else{const x=S.USR.find(v=>v.u.toLowerCase()===name.toLowerCase());if(x&&x.h===await pwh(name,pass)){if(x.pend)msg='Tu solicitud está pendiente de aprobación por la jefatura.';else if(x.act===false)msg='Usuario desactivado. Contacta a la jefatura.';else u=x}}
+ if(!u){fails++;if(fails>=5){lockUntil=Date.now()+30000;fails=0}err.classList.remove('lok');err.textContent=msg;if(!CLOUD){log('Seguridad',`Intento fallido de acceso (${name.slice(0,30)})`,'sistema');save()}return}
+ fails=0;err.textContent='';CUR=u;if(!CLOUD)sessionStorage.setItem(SESS,u.u);log('Seguridad','Inició sesión');if(CLOUD)subscribe();if(!allowed(location.hash.slice(1)))location.hash='panel';gate()});
+if(CLOUD)document.querySelector('#login details').remove();else $('#demoacc').innerHTML=S.USR.filter(u=>SEEDPW[u.u]).map(u=>`<button type="button" class="btn" data-fill="${esc(u.u)}"><span><b>${esc(u.u)}</b> · ${esc(u.rol)}</span><span class="mono">${esc(SEEDPW[u.u])}</span></button>`).join('');
+if(!CLOUD)$('#demoacc').addEventListener('click',e=>{const b=e.target.closest('[data-fill]');if(b){$('#lu').value=b.dataset.fill;$('#lp').value=SEEDPW[b.dataset.fill];$('#lp').focus()}});
 const portal=$('#portal'),inP=$('#inP'),upP=$('#upP'),cIn=$('#cIn'),cUp=$('#cUp');let swLock=false;
 function setInert(m){const si=m==='signin';inP.inert=!si;cIn.inert=!si;upP.inert=si;cUp.inert=si}
 function switchMode(next,instant){const prev=portal.dataset.mode;if(swLock||next===prev)return;swLock=true;
@@ -520,10 +583,12 @@ $('#sf').addEventListener('submit',async e=>{e.preventDefault();const err=$('#se
  if(!/^[a-z0-9._-]{3,20}$/i.test(u))return err.textContent='Usuario: 3 a 20 caracteres (letras, números, . _ -)';
  if(S.USR.some(x=>x.u.toLowerCase()===u.toLowerCase()))return err.textContent='Ese usuario ya existe';
  if(p.length<8)return err.textContent='La contraseña debe tener al menos 8 caracteres';
- S.USR.push({u,n,rol:'Solo consulta',act:false,pend:true,h:await pwh(u,p)});log('Seguridad',`Solicitud de acceso de ${u}`,'sistema');save();
+ if(CLOUD){const {data,error}=await sb.functions.invoke('usuarios',{body:{action:'request',username:u,nombre:n,password:p}});if(error||!data?.ok)return err.textContent=data?.error||'No se pudo enviar la solicitud'}else{S.USR.push({u,n,rol:'Solo consulta',act:false,pend:true,h:await pwh(u,p)});log('Seguridad',`Solicitud de acceso de ${u}`,'sistema');save()}
  e.target.reset();err.textContent='';switchMode('signin');const l=$('#lerr');l.classList.add('lok');l.textContent='Solicitud enviada. La jefatura debe aprobarla.';setTimeout(()=>l.classList.remove('lok'),8000)});
 applyTheme();addEventListener('hashchange',render);
-initUsers().then(()=>{const u=S.USR.find(x=>x.u===sessionStorage.getItem(SESS));CUR=u&&u.act!==false?u:null;gate()});
+if(CLOUD)loadSb().then(async()=>{sb=supabase.createClient(CFG.url,CFG.key);const {data}=await sb.auth.getSession();
+ if(data.session){try{await loadAll();const me=S.USR.find(x=>x.id===data.session.user.id);if(me&&me.act&&!me.pend){CUR=me;subscribe()}else await sb.auth.signOut()}catch(e){}}gate()}).catch(()=>{$('#lerr').textContent='No se pudo cargar el servicio de datos. Revisa tu conexión.';$('#login').hidden=false});
+else initUsers().then(()=>{const u=S.USR.find(x=>x.u===sessionStorage.getItem(SESS));CUR=u&&u.act!==false?u:null;gate()});
 </script>
 </body>
 </html>
