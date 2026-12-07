@@ -1,4 +1,4 @@
--- To Po-CaSa · esquema, seguridad por filas (RLS) y tiempo real.
+-- ToPo-CaSa · esquema, seguridad por filas (RLS) y tiempo real.
 -- Roles: 'Jefe de departamento', 'Topógrafo', 'Dibujante', 'Solo consulta'.
 
 create schema if not exists private;
