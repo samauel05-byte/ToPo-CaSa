@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="To Po-CaSa">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5aa9e6"/><stop offset=".55" stop-color="#2c78bd"/><stop offset="1" stop-color="#1c5a96"/></linearGradient></defs>
+  <rect width="64" height="64" rx="15" fill="url(#g)"/>
+  <g fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.6"><path d="M-2 44c10-8 20 2 30-4s22-10 38-2"/><path d="M-2 53c10-6 20 4 30-2s22-8 38 0"/><path d="M-2 35c10-8 20-2 30-8s22-8 38-4"/></g>
+  <g stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none"><path d="M32 27 19 56M32 27v30M32 27l13 29"/></g>
+  <rect x="24.5" y="13" width="15" height="12" rx="3.5" fill="#f0c445"/>
+  <circle cx="32" cy="19" r="3.2" fill="#1c5a96"/>
+  <path d="M32 8.5v4.5" stroke="#f0c445" stroke-width="3" stroke-linecap="round"/>
+</svg>
