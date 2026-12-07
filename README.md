@@ -13,6 +13,19 @@ python3 -m http.server 8000
 
 Desde la barra superior de cada módulo se puede **exportar un respaldo JSON** o **restablecer los datos de ejemplo**.
 
+## Acceso y roles
+
+La app pide usuario y contraseña (contraseñas guardadas como hash SHA-256 con sal por usuario, bloqueo de 30 s tras 5 intentos fallidos, cierre por inactividad a los 30 min). Cuentas de demostración (también visibles en la pantalla de login):
+
+| Usuario | Contraseña | Rol |
+|---|---|---|
+| jefe.topo | Topo2026! | Jefe de departamento (todo, incluida Administración y aprobar planos) |
+| aperalta | Campo2026! | Topógrafo (proyectos, salidas, equipos, campo) |
+| lreynoso | Plano2026! | Dibujante (planos y archivo) |
+| gerencia | Consulta2026! | Solo consulta (sin edición) |
+
+Cambia las contraseñas desde «Contraseña» (menú lateral) o desde Administración antes de usarlo con datos reales.
+
 ## Límites conocidos
 
-Los datos son por navegador (no hay multiusuario ni login real); los roles de Administración son informativos.
+Los datos y las cuentas viven en el `localStorage` del navegador: no hay multiusuario compartido y el login es una barrera de interfaz, no seguridad real (quien abra las herramientas del navegador puede leer o modificar los datos). Para uso en producción hace falta un backend con autenticación (p. ej. Supabase).
