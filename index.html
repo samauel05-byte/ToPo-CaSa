@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TopoGestión</title>
+<title>To Po-CaSa</title>
 <meta name="claude:search" content="Prototipo navegable de un sistema de gestión para un departamento de topografía, con datos de ejemplo. Tiene once módulos: panel, solicitudes y proyectos, programación de salidas, inventario de equipos, datos de campo, planos, archivo técnico, personal, costos, reportes y administración. Se pueden crear solicitudes, cambiar estados, prestar equipos, aprobar planos e importar puntos desde CSV. Aplicación de una sola página con barra lateral, tablas y tarjetas.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
@@ -40,7 +40,7 @@ h1,h2,h3{font-family:var(--f-d);margin:0;text-wrap:balance}button,input,select,t
 <aside class="side">
   <div class="logo">
     <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="var(--brand)"/><path d="M17 7v6M17 13l-8 14M17 13l8 14M12 22h10" stroke="var(--accent)" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="17" cy="9" r="2.6" fill="var(--accent)"/></svg>
-    <div><b>TopoGestión</b><span>Dpto. de Topografía</span></div>
+    <div><b>To Po-CaSa</b><span>Dpto. de Topografía</span></div>
   </div>
   <nav class="nav" id="nav" aria-label="Módulos"></nav>
   <div class="who" id="who"></div>
@@ -157,7 +157,7 @@ main>*{flex:none}main.enter>*{animation:rise .35s ease both}main.enter>*:nth-chi
 <div id="login" hidden>
  <main class="portal" id="portal" data-mode="signin" data-curtain="signin">
   <section class="pane pane--in" id="inP">
-   <div class="brandrow"><svg width="26" height="26" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#2c78bd"/><path d="M17 7v6M17 13l-8 14M17 13l8 14M12 22h10" stroke="#f0c445" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="17" cy="9" r="2.6" fill="#f0c445"/></svg>TopoGestión</div>
+   <div class="brandrow"><svg width="26" height="26" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#2c78bd"/><path d="M17 7v6M17 13l-8 14M17 13l8 14M12 22h10" stroke="#f0c445" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="17" cy="9" r="2.6" fill="#f0c445"/></svg>To Po-CaSa</div>
    <h1>Iniciar sesión</h1><p class="sub">Ingresa tus datos para continuar.</p>
    <form id="lf" autocomplete="on">
     <label for="lu">Usuario</label><input id="lu" autocomplete="username" required autocapitalize="off" spellcheck="false" placeholder="jefe.topo">
@@ -251,12 +251,12 @@ const log=(mod,txt,u=CUR?.u||'sistema')=>{S.AUD.unshift({u,txt,mod,t:now()});if(
 S.AUD.push({u:'lreynoso',txt:'Subió la versión 1.2 del plano PL-089-02',mod:'Gabinete y planos',t:plus(-1)+' 16:42'},{u:'aperalta',txt:'Importó Levantamiento_Parcela14B.csv',mod:'Datos de campo',t:plus(-1)+' 08:45'},{u:'jefe.topo',txt:'Confirmó la salida SAL-101 para LEV-2026-001',mod:'Programación',t:plus(-2)+' 14:15'});
 
 /* Persistencia local: los datos viven en localStorage del navegador. Si no hay nada guardado se usa la semilla de ejemplo. */
-const KEY='topogestion.v1',DATA=['P','SAL','EQ','LIB','PL','DOC','PER','USR','AUD','cat'];
+const KEY='topocasa.v1',DATA=['P','SAL','EQ','LIB','PL','DOC','PER','USR','AUD','cat'];
 (function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j)DATA.forEach(k=>{if(j[k]!==undefined)S[k]=j[k]})}catch(e){}})();
 function save(){try{const o={};DATA.forEach(k=>o[k]=S[k]);localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}}
 
 /* ===== Autenticación y roles (en el navegador) ===== */
-const SESS='topogestion.sess',TK='topogestion.theme';let CUR=null;
+const SESS='topocasa.sess',TK='topocasa.theme';let CUR=null;
 const SEEDPW={'jefe.topo':'Topo2026!','aperalta':'Campo2026!','lreynoso':'Plano2026!','gerencia':'Consulta2026!'};
 async function sha(t){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=5381;for(const c of t)h=(h*33^c.charCodeAt(0))>>>0;return'f'+h.toString(16)}}
 const pwh=(u,p)=>sha('topogestion:'+u.toLowerCase()+':'+p);
