@@ -51,3 +51,8 @@ La pantalla de acceso es de cortina deslizante (iniciar sesión / solicitar cuen
 | gerencia | Consulta2026! | Solo consulta |
 
 En modo local el login es una barrera de interfaz, no seguridad real (quien abra las herramientas del navegador puede leer o modificar los datos). Para uso real, usa el modo nube.
+
+## Identidad visual y botones
+
+- Logo propio (`logo.svg`: teodolito sobre curvas de nivel, azul y dorado), favicon (`favicon.svg`, `favicon-32.png`), `apple-touch-icon.png`, iconos PWA y `manifest.webmanifest`.
+- Todos los botones funcionan: crear/editar/eliminar en proyectos, programación, equipos, campo, gabinete, archivo (con subida y descarga real de archivos), personal y catálogos; exportaciones CSV, impresión de reportes y bitácora.
