@@ -78,3 +78,7 @@ Botón flotante «Yerleny» (abajo a la derecha). Se le escribe en español lo q
 | `YERLENY_CODE` | no | si se define, el chat pide ese código de acceso; recomendado, porque el sistema en modo local no tiene servidor de usuarios |
 
 Después, volver a desplegar. Sin la clave, el chat avisa que falta y el resto del sistema funciona igual. El servidor limita 30 consultas por IP cada 10 minutos y 1 500 al día.
+
+## Presencia en línea
+
+La barra lateral muestra **quién está conectado ahora** (nombre, rol y módulo que tiene abierto). Cada navegador envía una señal cada 20 s a `api/presencia.js`, que guarda solo eso en memoria (sin base de datos) y descarta a quien lleva ~50 s sin señal. Si Vercel reinicia la función, la lista se rehace sola en segundos.
