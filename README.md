@@ -79,12 +79,10 @@ Botón flotante «Yerleny» (abajo a la derecha). Se le escribe en español lo q
 
 Después, volver a desplegar. Sin la clave, el chat avisa que falta y el resto del sistema funciona igual. El servidor limita 30 consultas por IP cada 10 minutos y 1 500 al día.
 
-## Presencia en línea (solo Administrador)
-
-El rol **Administrador** (usuario `admin`) ve en la barra lateral quién está conectado ahora, desde qué hora y qué módulo tiene abierto, más la actividad reciente (quién entró y quién salió y a qué hora). Los demás roles no ven nada de esto. Cada navegador envía una señal cada 20 s a `api/presencia.js`, que guarda solo eso en memoria (sin base de datos) y solo devuelve la lista a quien se identifica como Administrador. Si Vercel reinicia la función, el historial se vacía y la lista se rehace sola en segundos.
-
-La cuenta `admin` se crea sola (contraseña inicial `Admin2026!`, no aparece en la lista de cuentas demo): **cámbiala** desde el botón «Contraseña».
-
 ## Importar y exportar equipos
 
 En **Inventario de equipos**, «Exportar» descarga el inventario en CSV y «Importar» carga uno (columnas: código, serie, instrumento, categoría, próxima calibración; admite `,` o `;`). Los códigos nuevos se agregan y los existentes se actualizan. Hay un ejemplo en `equipos-prueba.csv`.
+
+## Rol Administrador
+
+Cuenta `admin` (contraseña inicial `Admin2026!`, no aparece en la lista demo; cámbiala con el botón «Contraseña»). Tiene acceso a todo el sistema.

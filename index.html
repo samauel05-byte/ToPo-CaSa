@@ -20,7 +20,6 @@
 @keyframes lshake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 @media(prefers-reduced-motion:reduce){#lf .lbtn,#lf .lbtn.ld::after{transition:none;animation-duration:1.6s}#lf .lbtn.bad{animation:none}}
 </style>
-<style>.pres{padding:10px 16px;border-top:1px solid var(--line);font-size:12px}.pres .ph{display:flex;align-items:center;gap:8px}.pres .pn{margin-left:auto;background:var(--brand);color:#fff;border-radius:999px;padding:0 7px;font-weight:700}.pres .pd{width:8px;height:8px;border-radius:50%;background:var(--ok,#2a9d5c);flex:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--ok,#2a9d5c) 25%,transparent)}.pres .pev small{font-size:11px}.pres ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;max-height:140px;overflow:auto}.pres li{display:flex;gap:8px;align-items:center}.pres .pt{display:flex;flex-direction:column;min-width:0}.pres .pt b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pres small{color:var(--muted)}.pres p{margin:6px 0 0}</style>
 <meta name="theme-color" content="#2c78bd">
 <meta name="claude:search" content="Prototipo navegable de un sistema de gestión para un departamento de topografía, con datos de ejemplo. Tiene once módulos: panel, solicitudes y proyectos, programación de salidas, inventario de equipos, datos de campo, planos, archivo técnico, personal, costos, reportes y administración. Se pueden crear solicitudes, cambiar estados, prestar equipos, aprobar planos e importar puntos desde CSV. Aplicación de una sola página con barra lateral, tablas y tarjetas.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -717,6 +716,5 @@ if(CLOUD)loadSb().then(async()=>{sb=supabase.createClient(CFG.url,CFG.key);const
 else initUsers().then(()=>{const u=S.USR.find(x=>x.u===sessionStorage.getItem(SESS));CUR=u&&u.act!==false?u:null;gate()});
 </script>
 <script src="yerleny.js"></script>
-<script src="presencia.js"></script>
 </body>
 </html>
