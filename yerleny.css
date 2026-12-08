@@ -32,3 +32,9 @@
 @media (max-width:560px){.ypanel{right:0;bottom:0;width:100vw;max-width:100vw;height:100dvh;border-radius:0}.yfab{right:14px;bottom:14px}}
 @media print{.yfab,.ypanel{display:none!important}}
 @media (prefers-reduced-motion:reduce){.ypanel{animation:none}.ydots i{animation:none}}
+
+.yf .yclip{background:transparent;color:inherit;height:auto;padding:0 6px;border:0;background:transparent;font-size:18px;cursor:pointer;padding:0 6px;align-self:center;border-radius:8px}
+.yclip:hover{background:color-mix(in srgb,var(--brand,#0a7) 12%,transparent)}
+.yatt{display:flex;flex-wrap:wrap;gap:6px;padding:6px 12px 0}
+.yachip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:4px 8px;border-radius:999px;background:color-mix(in srgb,var(--brand,#0a7) 12%,var(--surface,#fff));max-width:100%}
+.yachip small{opacity:.7}.yachip button{border:0;background:transparent;cursor:pointer;font-size:14px;line-height:1;padding:0}

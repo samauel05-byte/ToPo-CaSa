@@ -62,10 +62,11 @@ En modo local el login es una barrera de interfaz, no seguridad real (quien abra
 Botón flotante «Yerleny» (abajo a la derecha). Se le escribe en español lo que se necesita y lo hace sobre los datos del sistema, respetando el rol de quien inició sesión:
 
 - Consultar proyectos, salidas, equipos, personal, libretas, planos, documentos y alertas.
-- Crear y editar solicitudes, cambiar su estado, programar/confirmar/completar/reprogramar salidas, prestar/devolver equipos y abrir módulos.
-- Eliminar un proyecto o cancelar una salida **siempre pide confirmación** en el chat.
+- Hacer todo lo que permite el sistema: solicitudes, salidas, equipos (alta, edición, calibración, préstamo), personal, planos (versiones, revisión, aprobación), libretas de campo, documentos, costos y catálogos; y abrir módulos.
+- Adjuntar archivos con el clip 📎 del chat (hasta 50 MB): los archiva como documento de un proyecto o importa un CSV de puntos como libreta.
+- Eliminar o cancelar algo **siempre pide confirmación** en el chat.
 
-**Cómo funciona:** el navegador envía la conversación a `api/yerleny.js` (función de Vercel), que habla con la API de Anthropic. La clave nunca llega al navegador. Las herramientas se ejecutan en el navegador, sobre sus propios datos; solo viaja a la IA lo que Yerleny consulta.
+**Cómo funciona:** el navegador envía la conversación a `api/yerleny.js` (función de Vercel), que habla con Google Gemini (o Anthropic). La clave nunca llega al navegador. Las herramientas se ejecutan en el navegador, sobre sus propios datos; solo viaja a la IA lo que Yerleny consulta.
 
 **Activarla (una vez):** en Vercel → proyecto → Settings → Environment Variables:
 

@@ -43,15 +43,35 @@ const TOOLS = [
   { name: 'gestionar_salida', description: 'Confirma, completa, reprograma o cancela una salida. Cancelar requiere confirmación del usuario en pantalla.',
     input_schema: { type: 'object', properties: { id: str('Ej. SAL-101'), accion: { type: 'string', enum: ['confirmar', 'completar', 'reprogramar', 'cancelar'] },
       fecha: str('Nueva fecha AAAA-MM-DD (reprogramar)'), hora: str('Nueva hora HH:MM (reprogramar)') }, required: ['id', 'accion'] } },
-  { name: 'gestionar_equipo', description: 'Presta, devuelve o envía a mantenimiento un equipo del inventario.',
-    input_schema: { type: 'object', properties: { id: str('Código del equipo'), accion: { type: 'string', enum: ['prestar', 'devolver', 'mantenimiento'] },
-      responsable: str('Nombre de la persona (prestar)'), proyecto: str('Id del proyecto (prestar)') }, required: ['id', 'accion'] } }
+  { name: 'gestionar_equipo', description: 'Presta, devuelve, envía a mantenimiento, registra, edita, calibra o elimina un equipo del inventario.',
+    input_schema: { type: 'object', properties: { id: str('Código del equipo (al crear, el código nuevo)'), accion: { type: 'string', enum: ['prestar', 'devolver', 'mantenimiento', 'crear', 'editar', 'calibrar', 'eliminar'] },
+      responsable: str('Nombre de la persona (prestar)'), proyecto: str('Id del proyecto (prestar)'), nombre: str('Nombre del instrumento (crear/editar)'),
+      categoria: str('Estaciones totales, GPS/GNSS, Drones, Niveles o Prismas y accesorios'), serie: str('Serie'), calibracion: str('Fecha de vencimiento de calibración AAAA-MM-DD (crear/editar/calibrar)') }, required: ['id', 'accion'] } },
+  { name: 'gestionar_personal', description: 'Agrega, edita o elimina una persona del personal.',
+    input_schema: { type: 'object', properties: { accion: { type: 'string', enum: ['crear', 'editar', 'eliminar'] }, nombre: str('Nombre completo (identifica a la persona)'), nuevo_nombre: str('Nuevo nombre (editar)'),
+      cargo: str('Cargo / rol'), brigada: str('Brigada o Gabinete'), estado: str('Disponible, En campo, En gabinete o Vacaciones'), horas: { type: 'number', description: 'Horas semanales (0-80)' },
+      cumplimiento: { type: 'number', description: 'Cumplimiento técnico 0-100' }, certificaciones: str('Certificaciones separadas por coma') }, required: ['accion', 'nombre'] } },
+  { name: 'gestionar_plano', description: 'Crea, edita, versiona, envía a revisión, aprueba, rechaza o elimina un plano. Aprobar y rechazar es solo del Jefe de departamento.',
+    input_schema: { type: 'object', properties: { accion: { type: 'string', enum: ['crear', 'editar', 'nueva_version', 'enviar_revision', 'aprobar', 'rechazar', 'eliminar'] }, id: str('Id del plano (no al crear)'),
+      titulo: str('Título'), proyecto: str('Id del proyecto (crear)'), elaboro: str('Quién elaboró'), reviso: str('Quién revisó'), superficie: str('Ej. 1,200.50 m²'), perimetro: str('Ej. 150.20 m'), motivo: str('Motivo (rechazar)') }, required: ['accion'] } },
+  { name: 'gestionar_libreta', description: 'Trabaja sobre una libreta de campo: agrega un punto, una nota o una foto, la valida o la elimina. Usa consultar(libretas) para ver el índice.',
+    input_schema: { type: 'object', properties: { indice: { type: 'number', description: 'Índice de la libreta' }, accion: { type: 'string', enum: ['agregar_punto', 'agregar_nota', 'agregar_foto', 'validar', 'eliminar'] },
+      punto: str('Nombre del punto'), norte: { type: 'number' }, este: { type: 'number' }, cota: { type: 'number' }, descripcion: str('Descripción del punto'), texto: str('Texto de la nota o foto') }, required: ['indice', 'accion'] } },
+  { name: 'gestionar_documento', description: 'Registra la ficha de un documento en el archivo técnico o elimina uno (los archivos adjuntos se suben desde el módulo Archivo).',
+    input_schema: { type: 'object', properties: { accion: { type: 'string', enum: ['registrar', 'eliminar'] }, id: str('Id del documento (eliminar)'), nombre: str('Nombre'), tipo: str('Tipo de documento'),
+      proyecto: str('Id del proyecto'), acceso: str('Nivel de acceso') }, required: ['accion'] } },
+  { name: 'guardar_adjunto', description: 'Guarda un archivo que el usuario adjuntó en el chat (con el clip): lo archiva como documento del proyecto o, si es un CSV/TXT de puntos, lo importa como libreta de campo. Úsala cuando el mensaje traiga «Archivos adjuntos listos para guardar».',
+    input_schema: { type: 'object', properties: { archivo: str('Nombre exacto del archivo adjunto'), proyecto: str('Id del proyecto al que pertenece'), como: { type: 'string', enum: ['documento', 'libreta'] }, nombre: str('Nombre del documento (opcional)'), tipo: str('Tipo de documento (opcional)'), acceso: str('Nivel de acceso (opcional)') }, required: ['archivo', 'proyecto', 'como'] } },
+  { name: 'actualizar_costos', description: 'Actualiza los costos reales y/o el estado de facturación de un proyecto.',
+    input_schema: { type: 'object', properties: { id: str('Id del proyecto'), personal: { type: 'number' }, combustible: { type: 'number' }, equipos: { type: 'number' }, viaticos: { type: 'number' }, facturacion: str('Sin presupuesto, Presupuesto aprobado, En ejecución, Facturado 50% (anticipo), Listo para facturar o Pagado / cerrado') }, required: ['id'] } },
+  { name: 'gestionar_catalogo', description: 'Agrega o quita un elemento de un catálogo: tipos de levantamiento, ubicaciones o brigadas.',
+    input_schema: { type: 'object', properties: { lista: { type: 'string', enum: ['tipos', 'ubic', 'brig'] }, accion: { type: 'string', enum: ['agregar', 'quitar'] }, nombre: str('Elemento') }, required: ['lista', 'accion', 'nombre'] } }
 ];
 
 const clean = (s, n = 60) => String(s ?? '').replace(/[^\p{L}\p{N} .,_@:\-/()]/gu, '').slice(0, n);
 function system(ctx) {
   return `Eres Yerleny, la asistente de inteligencia artificial de ToPo-CaSa, el sistema de gestión del departamento de topografía.
-Hablas siempre en español, con tono cercano, claro y breve. Tu trabajo es HACER lo que la persona te escriba en el chat usando las herramientas: consultar datos, crear y editar solicitudes, programar salidas, mover estados, gestionar equipos y abrir módulos.
+Hablas siempre en español, con tono cercano, claro y breve. Tu trabajo es HACER lo que la persona te escriba en el chat usando las herramientas: consultar datos, crear y editar solicitudes, programar salidas, mover estados, gestionar equipos, personal, planos, libretas, documentos, costos y catálogos, y abrir módulos. Si la persona pide algo que el sistema permite, hazlo sin ponerle trabas ni pedir permiso extra (salvo confirmar eliminaciones); si falta un dato obligatorio, pídelo.
 
 Reglas:
 - Hoy es ${clean(ctx.fecha, 12)}. Quien te escribe es ${clean(ctx.usuario)} (rol: ${clean(ctx.rol)}). Respeta lo que su rol permite; si una herramienta devuelve un error de permisos, explícalo sin insistir.
