@@ -82,3 +82,7 @@ Después, volver a desplegar. Sin la clave, el chat avisa que falta y el resto d
 ## Presencia en línea
 
 La barra lateral muestra **quién está conectado ahora** (nombre, rol y módulo que tiene abierto). Cada navegador envía una señal cada 20 s a `api/presencia.js`, que guarda solo eso en memoria (sin base de datos) y descarta a quien lleva ~50 s sin señal. Si Vercel reinicia la función, la lista se rehace sola en segundos.
+
+## Importar y exportar equipos
+
+En **Inventario de equipos**, «Exportar» descarga el inventario en CSV y «Importar» carga uno (columnas: código, serie, instrumento, categoría, próxima calibración; admite `,` o `;`). Los códigos nuevos se agregan y los existentes se actualizan. Hay un ejemplo en `equipos-prueba.csv`.
