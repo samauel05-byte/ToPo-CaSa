@@ -20,7 +20,7 @@
 @keyframes lshake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 @media(prefers-reduced-motion:reduce){#lf .lbtn,#lf .lbtn.ld::after{transition:none;animation-duration:1.6s}#lf .lbtn.bad{animation:none}}
 </style>
-<style>.pres{padding:10px 16px;border-top:1px solid var(--line);font-size:12px}.pres .ph{display:flex;align-items:center;gap:8px}.pres .pn{margin-left:auto;background:var(--brand);color:#fff;border-radius:999px;padding:0 7px;font-weight:700}.pres .pd{width:8px;height:8px;border-radius:50%;background:var(--ok,#2a9d5c);flex:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--ok,#2a9d5c) 25%,transparent)}.pres ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;max-height:140px;overflow:auto}.pres li{display:flex;gap:8px;align-items:center}.pres .pt{display:flex;flex-direction:column;min-width:0}.pres .pt b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pres small{color:var(--muted)}.pres p{margin:6px 0 0}</style>
+<style>.pres{padding:10px 16px;border-top:1px solid var(--line);font-size:12px}.pres .ph{display:flex;align-items:center;gap:8px}.pres .pn{margin-left:auto;background:var(--brand);color:#fff;border-radius:999px;padding:0 7px;font-weight:700}.pres .pd{width:8px;height:8px;border-radius:50%;background:var(--ok,#2a9d5c);flex:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--ok,#2a9d5c) 25%,transparent)}.pres .pev small{font-size:11px}.pres ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;max-height:140px;overflow:auto}.pres li{display:flex;gap:8px;align-items:center}.pres .pt{display:flex;flex-direction:column;min-width:0}.pres .pt b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pres small{color:var(--muted)}.pres p{margin:6px 0 0}</style>
 <meta name="theme-color" content="#2c78bd">
 <meta name="claude:search" content="Prototipo navegable de un sistema de gestión para un departamento de topografía, con datos de ejemplo. Tiene once módulos: panel, solicitudes y proyectos, programación de salidas, inventario de equipos, datos de campo, planos, archivo técnico, personal, costos, reportes y administración. Se pueden crear solicitudes, cambiar estados, prestar equipos, aprobar planos e importar puntos desde CSV. Aplicación de una sola página con barra lateral, tablas y tarjetas.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -307,18 +307,18 @@ const MAXF=50*1024*1024;
 
 /* ===== Autenticación y roles (en el navegador) ===== */
 const SESS='topocasa.sess',TK='topocasa.theme';let CUR=null;
-const SEEDPW={'jefe.topo':'Topo2026!','aperalta':'Campo2026!','lreynoso':'Plano2026!','gerencia':'Consulta2026!'};
+const SEEDPW={'admin':'Admin2026!','jefe.topo':'Topo2026!','aperalta':'Campo2026!','lreynoso':'Plano2026!','gerencia':'Consulta2026!'};
 async function sha(t){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=5381;for(const c of t)h=(h*33^c.charCodeAt(0))>>>0;return'f'+h.toString(16)}}
 const pwh=(u,p)=>sha('topogestion:'+u.toLowerCase()+':'+p);
-async function initUsers(){for(const u of S.USR){if(!u.h)u.h=await pwh(u.u,SEEDPW[u.u]||'Cambiar2026!');if(u.act===undefined)u.act=true}save()}
-const ROLES={'Jefe de departamento':{mods:'*',w:'*'},
+async function initUsers(){if(!CLOUD&&!S.USR.some(u=>u.rol==='Administrador'))S.USR.unshift({u:'admin',n:'Administrador del sistema',rol:'Administrador'});for(const u of S.USR){if(!u.h)u.h=await pwh(u.u,SEEDPW[u.u]||'Cambiar2026!');if(u.act===undefined)u.act=true}save()}
+const ROLES={'Administrador':{mods:'*',w:'*'},'Jefe de departamento':{mods:'*',w:'*'},
  'Topógrafo':{mods:['panel','proyectos','programacion','equipos','campo','gabinete','archivo','personal','reportes'],w:['proyectos','programacion','equipos','campo']},
  'Dibujante':{mods:['panel','proyectos','equipos','campo','gabinete','archivo','personal','reportes'],w:['gabinete','archivo']},
  'Solo consulta':{mods:['panel','proyectos','programacion','equipos','campo','gabinete','archivo','personal','costos','reportes'],w:[]}};
 const allowed=m=>{const r=ROLES[CUR?.rol];return !!r&&(r.mods==='*'||r.mods.includes(m))};
 const FREE=new Set(['e-exp','s-day','s-all','c-exp','k-csv','aud-csv','r-print','d-view','d-dl','pl-hist','ir-p','p-sel','e-sel','e-hist','pl-sel','tab','alertas','r-copy','r-csv','logout','mypass','theme','view']);
 const modOf=a=>a==='campo'?'campo':a==='exportar'||a==='reset'?'admin':({per:'personal',p:'proyectos',s:'programacion',e:'equipos',c:'campo',pl:'gabinete',d:'archivo',k:'costos',u:'admin',cat:'admin'})[a.split('-')[0]];
-function canDo(a){if(FREE.has(a))return true;const r=ROLES[CUR?.rol];if(!r)return false;if(a==='pl-apr'||a==='pl-rej')return CUR.rol==='Jefe de departamento';return r.w==='*'||r.w.includes(modOf(a))}
+function canDo(a){if(FREE.has(a))return true;const r=ROLES[CUR?.rol];if(!r)return false;if(a==='pl-apr'||a==='pl-rej')return CUR.rol==='Jefe de departamento'||CUR.rol==='Administrador';return r.w==='*'||r.w.includes(modOf(a))}
 const jefes=()=>S.USR.filter(x=>x.rol==='Jefe de departamento'&&x.act!==false).length;
 const ECOL={'Solicitado':'var(--muted)','Aprobado':'var(--info)','Programado':'var(--violet)','En campo':'var(--ok)','En gabinete':'var(--brand)','En revisión':'var(--warn)','Entregado':'color-mix(in srgb,var(--muted) 40%,var(--surface))'};
 const COL=['var(--brand)','var(--info)','var(--violet)','var(--warn)','var(--ok)','var(--bad)'];
@@ -694,7 +694,7 @@ $('#lf').addEventListener('submit',async e=>{e.preventDefault();const err=$('#le
  else{const x=S.USR.find(v=>v.u.toLowerCase()===name.toLowerCase());if(x&&x.h===await pwh(name,pass)){if(x.pend)msg='Tu solicitud está pendiente de aprobación por la jefatura.';else if(x.act===false)msg='Usuario desactivado. Contacta a la jefatura.';else u=x}}
  if(!u){await wait();back();btn.classList.add('bad');setTimeout(()=>btn.classList.remove('bad'),450);fails++;if(fails>=5){lockUntil=Date.now()+30000;fails=0}err.classList.remove('lok');err.textContent=msg;if(!CLOUD){log('Seguridad',`Intento fallido de acceso (${name.slice(0,30)})`,'sistema');save()}return}
  await wait();btn.classList.replace('ld','ok');await new Promise(r=>setTimeout(r,380));back();fails=0;err.textContent='';CUR=u;if(!CLOUD)sessionStorage.setItem(SESS,u.u);log('Seguridad','Inició sesión');if(CLOUD)subscribe();if(!allowed(location.hash.slice(1)))location.hash='panel';gate()});
-if(CLOUD)document.querySelector('#login details').remove();else $('#demoacc').innerHTML=S.USR.filter(u=>SEEDPW[u.u]).map(u=>`<button type="button" class="btn" data-fill="${esc(u.u)}"><span><b>${esc(u.u)}</b> · ${esc(u.rol)}</span><span class="mono">${esc(SEEDPW[u.u])}</span></button>`).join('');
+if(CLOUD)document.querySelector('#login details').remove();else $('#demoacc').innerHTML=S.USR.filter(u=>SEEDPW[u.u]&&u.u!=='admin').map(u=>`<button type="button" class="btn" data-fill="${esc(u.u)}"><span><b>${esc(u.u)}</b> · ${esc(u.rol)}</span><span class="mono">${esc(SEEDPW[u.u])}</span></button>`).join('');
 if(!CLOUD)$('#demoacc').addEventListener('click',e=>{const b=e.target.closest('[data-fill]');if(b){$('#lu').value=b.dataset.fill;$('#lp').value=SEEDPW[b.dataset.fill];$('#lp').focus()}});
 const portal=$('#portal'),inP=$('#inP'),upP=$('#upP'),cIn=$('#cIn'),cUp=$('#cUp');let swLock=false;
 function setInert(m){const si=m==='signin';inP.inert=!si;cIn.inert=!si;upP.inert=si;cUp.inert=si}

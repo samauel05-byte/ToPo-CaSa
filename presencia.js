@@ -13,11 +13,14 @@
     caja = document.createElement('div'); caja.id = 'pres'; caja.className = 'pres'; caja.setAttribute('aria-live', 'polite');
     who.parentNode.insertBefore(caja, who);
   }
-  function pintar(lista) {
+  const hora = t => new Date(t).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+  function pintar(d) {
+    const u = yo(); if (!u || u.rol !== 'Administrador') { if (caja) { caja.remove(); caja = null; ultimo = '' } return }
     crear(); if (!caja) return;
-    const u = yo(); const otros = lista.filter(x => !u || x.u !== u.u);
+    const lista = d.en_linea || [], ev = (d.eventos || []).slice(0, 8);
     const html = `<div class="ph"><span class="pd"></span><b>En línea ahora</b><span class="pn">${lista.length}</span></div>` +
-      (otros.length ? `<ul>${otros.map(x => `<li><span class="pd"></span><span class="pt"><b>${esc(x.n || x.u)}</b><small>${esc(x.rol)}${x.mod ? ' · ' + esc(x.mod) : ''}</small></span></li>`).join('')}</ul>` : '<p class="sm muted">Solo tú estás conectado.</p>');
+      (lista.length ? `<ul>${lista.map(x => `<li><span class="pd"></span><span class="pt"><b>${esc(x.n || x.u)}${x.u === u.u ? ' (tú)' : ''}</b><small>${esc(x.rol)}${x.mod ? ' · ' + esc(x.mod) : ''} · entró ${hora(x.desde)}</small></span></li>`).join('')}</ul>` : '<p class="sm muted">Nadie conectado.</p>') +
+      (ev.length ? `<div class="ph" style="margin-top:10px"><b>Actividad reciente</b></div><ul class="pev">${ev.map(x => `<li><span class="pt"><b>${esc(x.n || x.u)}</b><small>${x.tipo === 'entró' ? 'Entró' : 'Salió'} a las ${hora(x.t)}</small></span></li>`).join('')}</ul>` : '');
     if (html !== ultimo) { caja.innerHTML = html; ultimo = html }
   }
   async function latido(bye) {
@@ -29,7 +32,7 @@
       const body = JSON.stringify({ u: u.u, n: u.n, rol: u.rol, mod: modulo(), bye: !!bye });
       if (bye && navigator.sendBeacon) return navigator.sendBeacon(API, new Blob([body], { type: 'application/json' }));
       const r = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
-      if (!r.ok) throw 0; pintar((await r.json()).en_linea || []);
+      if (!r.ok) throw 0; pintar(await r.json());
     } catch (e) { if (caja) { caja.innerHTML = '<p class="sm muted">Presencia sin conexión.</p>'; ultimo = '' } }
   }
   function iniciar() {
@@ -37,7 +40,7 @@
     window.addEventListener('hashchange', () => latido());
     document.addEventListener('visibilitychange', () => { if (!document.hidden) latido() });
     window.addEventListener('pagehide', () => latido(true));
-    setInterval(() => { const u = yo(); if (u && !caja) latido(); if (!u && caja) latido() }, 1500);
+    setInterval(() => { const u = yo(); if (u && u.rol === 'Administrador' && !caja) latido(); if (!u && (caja || quien)) latido() }, 1500);
   }
   window.Presencia = { latido };
   iniciar();
