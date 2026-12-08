@@ -86,3 +86,7 @@ En **Inventario de equipos**, «Exportar» descarga el inventario en CSV y «Imp
 ## Rol Administrador
 
 Cuenta `admin` (contraseña inicial `Admin2026!`, no aparece en la lista demo; cámbiala con el botón «Contraseña»). Tiene acceso a todo el sistema.
+
+## Actividad por usuario
+
+En **Administración → Actividad por usuario** (Jefe de departamento y Administrador): último acceso, número de sesiones, **tiempo activo** (pestaña visible y con uso en los últimos 2 min), acciones registradas y quién está activo ahora. «Ver actividad» muestra las últimas sesiones y lo que hizo cada persona; se puede exportar a CSV. Los datos se guardan en el navegador donde se usa el sistema; para verlos de todos desde un solo lugar hace falta activar la nube.

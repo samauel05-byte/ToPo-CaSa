@@ -290,13 +290,13 @@ PER:[
  {n:'Luis Corporán',rol:'Cadenero / auxiliar técnico',brig:'Brigada Norte',est:'En campo',h:38,cum:90,cert:['Primeros auxilios','Manejo de prismas y nivelación']},
  {n:'José Liriano',rol:'Chofer / logística',brig:'Brigada Norte',est:'En campo',h:35,cum:94,cert:['Conducción defensiva 4×4']}],
 USR:[{u:'jefe.topo',n:'Jefatura de Topografía',rol:'Jefe de departamento'},{u:'aperalta',n:'Top. Andrés Peralta',rol:'Topógrafo'},{u:'lreynoso',n:'Arq. Laura Reynoso',rol:'Dibujante'},{u:'gerencia',n:'Gerencia de Proyectos',rol:'Solo consulta'}],
-AUD:[]};
+AUD:[],SES:[]};
 const now=()=>{const d=new Date();return iso(d)+' '+d.toTimeString().slice(0,5)};
 const log=(mod,txt,u=CUR?.u||'sistema')=>{if(CLOUD&&CUR&&sb)sb.from('bitacora').insert({modulo:mod,texto:txt}).then(()=>{});S.AUD.unshift({u,txt,mod,t:now()});if(S.AUD.length>300)S.AUD.length=300};
 S.AUD.push({u:'lreynoso',txt:'Subió la versión 1.2 del plano PL-089-02',mod:'Gabinete y planos',t:plus(-1)+' 16:42'},{u:'aperalta',txt:'Importó Levantamiento_Parcela14B.csv',mod:'Datos de campo',t:plus(-1)+' 08:45'},{u:'jefe.topo',txt:'Confirmó la salida SAL-101 para LEV-2026-001',mod:'Programación',t:plus(-2)+' 14:15'});
 
 /* Persistencia local: los datos viven en localStorage del navegador. Si no hay nada guardado se usa la semilla de ejemplo. */
-const KEY='topocasa.v1',DATA=['P','SAL','EQ','LIB','PL','DOC','PER','USR','AUD','cat'];
+const KEY='topocasa.v1',DATA=['P','SAL','EQ','LIB','PL','DOC','PER','USR','AUD','SES','cat'];
 if(!CLOUD)(function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j)DATA.forEach(k=>{if(j[k]!==undefined)S[k]=j[k]})}catch(e){}})();
 function save(){if(CLOUD)return scheduleSync();try{const o={};DATA.forEach(k=>o[k]=S[k]);localStorage.setItem(KEY,JSON.stringify(o))}catch(e){if(!save.warned){save.warned=1;setTimeout(()=>{toast('El navegador se quedó sin espacio: los últimos cambios no se guardaron. Elimina documentos pesados o exporta un respaldo.');save.warned=0},50)}}}
 const FILES={open(){return this.db||(this.db=new Promise((ok,no)=>{const r=indexedDB.open('topocasa-files',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}))},
@@ -315,7 +315,7 @@ const ROLES={'Administrador':{mods:'*',w:'*'},'Jefe de departamento':{mods:'*',w
  'Dibujante':{mods:['panel','proyectos','equipos','campo','gabinete','archivo','personal','reportes'],w:['gabinete','archivo']},
  'Solo consulta':{mods:['panel','proyectos','programacion','equipos','campo','gabinete','archivo','personal','costos','reportes'],w:[]}};
 const allowed=m=>{const r=ROLES[CUR?.rol];return !!r&&(r.mods==='*'||r.mods.includes(m))};
-const FREE=new Set(['e-exp','s-day','s-all','c-exp','k-csv','aud-csv','r-print','d-view','d-dl','pl-hist','ir-p','p-sel','e-sel','e-hist','pl-sel','tab','alertas','r-copy','r-csv','logout','mypass','theme','view']);
+const FREE=new Set(['act-ver','act-csv','e-exp','s-day','s-all','c-exp','k-csv','aud-csv','r-print','d-view','d-dl','pl-hist','ir-p','p-sel','e-sel','e-hist','pl-sel','tab','alertas','r-copy','r-csv','logout','mypass','theme','view']);
 const modOf=a=>a==='campo'?'campo':a==='exportar'||a==='reset'?'admin':({per:'personal',p:'proyectos',s:'programacion',e:'equipos',c:'campo',pl:'gabinete',d:'archivo',k:'costos',u:'admin',cat:'admin'})[a.split('-')[0]];
 function canDo(a){if(FREE.has(a))return true;const r=ROLES[CUR?.rol];if(!r)return false;if(a==='pl-apr'||a==='pl-rej')return CUR.rol==='Jefe de departamento'||CUR.rol==='Administrador';return r.w==='*'||r.w.includes(modOf(a))}
 const jefes=()=>S.USR.filter(x=>x.rol==='Jefe de departamento'&&x.act!==false).length;
@@ -513,11 +513,12 @@ reportes(){const tot=S.P.length||1,eu=S.EQ.filter(e=>e.estado==='En uso').length
  <div class="card"><h2>Horas por proyecto</h2>${S.P.map(p=>`<div class="rows" style="margin:0"><div><b class="mono">${p.id}</b><span>${p.horas} h</span></div></div><div class="meter"><i style="width:${p.horas/hm*100}%;background:var(--info)"></i></div>`).join('')}</div>
  <div class="card"><h2>Distribución por tipo de levantamiento</h2>${Object.entries(tipos).map(([t,n])=>`<div class="rows" style="margin:0"><div><span>${esc(t)}</span><b>${Math.round(n/tot*100)}%</b></div></div><div class="meter"><i style="width:${n/tot*100}%;background:var(--violet)"></i></div>`).join('')}</div></div>`},
 
-admin(){const tabs=[['usuarios','Usuarios y roles'],['bitacora',`Bitácora de auditoría (${S.AUD.length})`],['catalogos','Catálogos']];
+admin(){const tabs=[['usuarios','Usuarios y roles'],['bitacora',`Bitácora de auditoría (${S.AUD.length})`],['actividad','Actividad por usuario'],['catalogos','Catálogos']];
  let body='';
  if(S.tab==='usuarios')body=`<div class="card" style="padding:0"><div style="padding:14px 16px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><div><h2 style="margin:0">Control de acceso</h2><div class="sm muted">Roles: ${Object.keys(ROLES).join(', ')}</div></div><button class="btn pri" data-act="u-new">+ Nuevo usuario</button></div>
  <div style="overflow-x:auto"><table><thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Estado</th><th></th></tr></thead><tbody>${S.USR.map(u=>`<tr><td class="code">${esc(u.u)}${u===CUR?' <span class="sm muted">(tú)</span>':''}</td><td>${esc(u.n)}</td><td><span class="pill">${esc(u.rol)}</span></td><td>${pill(u.pend?'Pendiente':u.act===false?'Inactivo':'Activo')}</td><td style="white-space:nowrap"><button class="btn" data-act="u-edit" data-id="${esc(u.u)}">Editar</button> <button class="btn" data-act="u-pass" data-id="${esc(u.u)}">Clave</button> <button class="btn ${u.act===false?'ok':'bad'}" data-act="u-tog" data-id="${esc(u.u)}">${u.pend?'Aprobar':u.act===false?'Activar':'Desactivar'}</button> <button class="btn bad" data-act="u-del" data-id="${esc(u.u)}">Eliminar</button></td></tr>`).join('')}</tbody></table></div></div>`;
  if(S.tab==='bitacora')body=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><h2 style="margin:0">Quién cambió qué y cuándo</h2><button class="btn" data-act="aud-csv">Exportar CSV</button></div><ul class="list">${S.AUD.map(a=>`<li style="display:flex;gap:10px;flex-wrap:wrap;align-items:baseline"><span class="pill mono">${esc(a.u)}</span><span style="flex:1;min-width:180px">${esc(a.txt)}</span><span class="sm mono muted">${esc(a.mod)} · ${a.t}</span></li>`).join('')}</ul></div>`;
+ if(S.tab==='actividad')body=actividadHTML();
  if(S.tab==='catalogos')body=`<div class="grid">${[['tipos','Tipos de levantamiento'],['ubic','Ubicaciones / sectores'],['brig','Brigadas']].map(([k,t])=>`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0">${t}</h2><button class="btn" data-act="cat-add" data-id="${k}">+ Agregar</button></div><ul class="list">${S.cat[k].map((x,i)=>`<li class="li-x"><span>${esc(x)}</span><button class="btn bad x" data-act="cat-del" data-id="${k}" data-i="${i}" aria-label="Quitar ${esc(x)}">✕</button></li>`).join('')}</ul></div>`).join('')}
  <div class="card"><h2>Estados de proyecto</h2><ul class="list">${ESTADOS.map(e=>`<li>${pill(e)}</li>`).join('')}</ul></div></div>`;
  return `<div class="tabs">${tabs.map(([k,t])=>`<button class="btn ${S.tab===k?'brand':''}" data-act="tab" data-id="${k}">${t}</button>`).join('')}</div>${body}`}
@@ -593,6 +594,9 @@ const A={
  const nuevo=u.act===false;
  if(CLOUD){upd(u,{activo:nuevo,pendiente:false},nuevo?'Usuario activado':'Usuario desactivado');return log('Administración',`${nuevo?'Activó':'Desactivó'} al usuario ${u.u}`)}
  u.act=nuevo;delete u.pend;log('Administración',`${u.act?'Activó':'Desactivó'} al usuario ${u.u}`);toast(u.act?'Usuario activado':'Usuario desactivado')},
+'act-ver'(d){const u=S.USR.find(x=>x.u===d.id);const ses=S.SES.filter(s=>s.u===d.id).slice(-8).reverse(),ac=S.AUD.filter(a=>a.u===d.id).slice(0,60);
+ info('Actividad de '+d.id+(u?` · ${u.n}`:''),`<h3 style="margin:0 0 6px">Últimas sesiones</h3>${ses.length?`<table><thead><tr><th>Entró</th><th>Última señal</th><th>Tiempo activo</th></tr></thead><tbody>${ses.map(s=>`<tr><td>${fmtDT(s.ini)}</td><td>${fmtDT(s.fin)}</td><td>${fmtDur(s.act)}</td></tr>`).join('')}</tbody></table>`:'<p class="muted sm">Sin sesiones registradas en este navegador.</p>'}<h3 style="margin:14px 0 6px">Qué hizo (${ac.length} más recientes)</h3>${ac.length?`<ul class="list" style="max-height:260px;overflow:auto">${ac.map(a=>`<li><span class="mono sm muted">${esc(a.t)}</span> <b>${esc(a.mod)}</b> · ${esc(a.txt)}</li>`).join('')}</ul>`:'<p class="muted sm">Sin acciones registradas.</p>'}`)},
+'act-csv'(){csvDL('actividad-usuarios-'+iso(T0)+'.csv',[['Usuario','Nombre','Rol','Último acceso','Sesiones','Tiempo activo (min)','Acciones']].concat(resumenAct().map(r=>[r.u.u,r.u.n,r.u.rol,r.ult?fmtDT(r.ult):'',r.n,Math.round(r.act/60),r.acc])));toast('CSV descargado')},
 'u-del'(d){const u=S.USR.find(x=>x.u===d.id);if(!u)return;
  if(u===CUR||u.id&&u.id===CUR.id)return toast('No puedes eliminar tu propia cuenta');
  if(u.rol==='Jefe de departamento'&&u.act!==false&&jefes()<2)return toast('Debe quedar al menos un jefe activo');
@@ -604,7 +608,7 @@ const A={
  if(CLOUD){const {error:e1}=await sb.auth.signInWithPassword({email:mail(CUR.u),password:v.a});if(e1)return toast('La contraseña actual no es correcta');const {error}=await sb.auth.updateUser({password:v.n});if(error)return toast('No se pudo cambiar la contraseña')}
  else{if(await pwh(CUR.u,v.a)!==CUR.h)return toast('La contraseña actual no es correcta');CUR.h=await pwh(CUR.u,v.n)}
  log('Seguridad','Cambió su contraseña');toast('Contraseña actualizada')},'Cambiar')},
-'logout'(){if(CUR)log('Seguridad','Cerró sesión');if(CLOUD)sb.auth.signOut();else sessionStorage.removeItem(SESS);CUR=null;myRole=null;gate()},
+'logout'(){if(CUR)log('Seguridad','Cerró sesión');sesTick(0);SESCUR=null;if(CLOUD)sb.auth.signOut();else sessionStorage.removeItem(SESS);CUR=null;myRole=null;gate()},
 'theme'(){const dark=matchMedia('(prefers-color-scheme:dark)').matches,cur=localStorage.getItem(TK)||(dark?'dark':'light');localStorage.setItem(TK,cur==='dark'?'light':'dark');applyTheme()},
 'view'(d){S.view=d.id},
 'r-csv'(){const q=x=>'"'+String(x).replace(/"/g,'""')+'"',rows=[['Código','Cliente','Tipo','Ubicación','Estado','Brigada','Entrega','Costo real','Presupuesto']].concat(S.P.map(p=>[p.id,p.cliente,p.tipo,p.ubic,p.estado,p.brig||'',p.entrega,costo(p),p.pres]));
@@ -679,6 +683,19 @@ function render(){if(!CUR)return;let r=location.hash.slice(1);if(!V[r]||!allowed
  $('#main').innerHTML=(CUR.rol==='Jefe de departamento'?`<div class="demo">${CLOUD?'Conectado a la nube: los cambios se comparten en tiempo real.':'Modo local: los datos se guardan en este navegador.'} <button class="btn" data-act="exportar">Exportar respaldo</button>${CLOUD?'':' <button class="btn bad" data-act="reset">Restablecer datos de ejemplo</button>'}</div>`:'')+V[r]();
  document.querySelectorAll('button[data-act]').forEach(b=>{if(!canDo(b.dataset.act)){b.disabled=true;b.title='Tu rol no permite esta acción'}});
  $('#main').classList.toggle('enter',S.lastR!==r);if(S.lastR!==r){S.lastR=r;countUp()}}
+/* ---- Actividad por usuario: sesiones y tiempo activo (guardado en este navegador) ---- */
+const fmtDT=t=>{const d=new Date(t);return iso(d)+' '+d.toTimeString().slice(0,5)};
+const fmtDur=s=>{s=Math.round(s||0);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h} h ${m} min`:m?`${m} min`:`${s} s`};
+function resumenAct(){return S.USR.map(u=>{const ss=S.SES.filter(s=>s.u===u.u);return{u,n:ss.length,act:ss.reduce((a,s)=>a+(s.act||0),0),ult:ss.length?Math.max(...ss.map(s=>s.fin)):0,acc:S.AUD.filter(a=>a.u===u.u).length}})}
+function actividadHTML(){const rows=resumenAct();const live=SESCUR&&Date.now()-SESCUR.fin<60000?SESCUR.u:null;
+ return `<div class="card" style="padding:0"><div style="padding:14px 16px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><div><h2 style="margin:0">Actividad por usuario</h2><div class="sm muted">Tiempo activo = con la pestaña visible y usando el sistema. Los datos de este panel se guardan en este navegador.</div></div><button class="btn" data-act="act-csv">Exportar CSV</button></div>
+ <div style="overflow-x:auto"><table><thead><tr><th>Usuario</th><th>Rol</th><th>Último acceso</th><th>Sesiones</th><th>Tiempo activo</th><th>Acciones</th><th></th></tr></thead><tbody>${rows.map(r=>`<tr><td class="code">${esc(r.u.u)}${r.u.u===live?' <span class="pill" style="background:var(--ok);color:#fff">activo ahora</span>':''}<div class="sm muted">${esc(r.u.n)}</div></td><td><span class="pill">${esc(r.u.rol)}</span></td><td>${r.ult?fmtDT(r.ult):'<span class="muted">Nunca</span>'}</td><td>${r.n}</td><td><b>${fmtDur(r.act)}</b></td><td>${r.acc}</td><td><button class="btn" data-act="act-ver" data-id="${esc(r.u.u)}">Ver actividad</button></td></tr>`).join('')}</tbody></table></div></div>`}
+let SESCUR=null,lastInput=Date.now();
+['pointerdown','keydown','scroll','touchstart'].forEach(ev=>addEventListener(ev,()=>{lastInput=Date.now()},{passive:true,capture:true}));
+function sesTick(dt){if(CLOUD)return;if(!CUR){SESCUR=null;return}
+ if(!SESCUR||SESCUR.u!==CUR.u){SESCUR={u:CUR.u,ini:Date.now(),fin:Date.now(),act:0};S.SES.push(SESCUR);if(S.SES.length>500)S.SES.splice(0,S.SES.length-500)}
+ SESCUR.fin=Date.now();if(!document.hidden&&Date.now()-lastInput<120000)SESCUR.act+=dt;save()}
+setInterval(()=>sesTick(15),15000);addEventListener('pagehide',()=>sesTick(0));
 function gate(){const lock=!CUR;$('#login').hidden=!lock;document.querySelectorAll('.side,.work').forEach(e=>e.inert=lock);if(lock){$('#dlg').open&&$('#dlg').close();S.lastR=null;$('#lu').value='';$('#lp').value='';switchMode('signin',true);swLock=false;$('#lu').focus()}else render();bump()}
 let idle;function bump(){clearTimeout(idle);if(CUR)idle=setTimeout(()=>{if(CUR){A.logout();toast('Sesión cerrada por inactividad')}},30*60e3)}
 ['click','keydown'].forEach(ev=>addEventListener(ev,bump));
@@ -692,7 +709,7 @@ $('#lf').addEventListener('submit',async e=>{e.preventDefault();const err=$('#le
  if(CLOUD){try{const r=await cloudLogin(name,pass);u=r.me||null;if(r.err)msg=r.err}catch(x){msg='No se pudo conectar con el servidor.'}}
  else{const x=S.USR.find(v=>v.u.toLowerCase()===name.toLowerCase());if(x&&x.h===await pwh(name,pass)){if(x.pend)msg='Tu solicitud está pendiente de aprobación por la jefatura.';else if(x.act===false)msg='Usuario desactivado. Contacta a la jefatura.';else u=x}}
  if(!u){await wait();back();btn.classList.add('bad');setTimeout(()=>btn.classList.remove('bad'),450);fails++;if(fails>=5){lockUntil=Date.now()+30000;fails=0}err.classList.remove('lok');err.textContent=msg;if(!CLOUD){log('Seguridad',`Intento fallido de acceso (${name.slice(0,30)})`,'sistema');save()}return}
- await wait();btn.classList.replace('ld','ok');await new Promise(r=>setTimeout(r,380));back();fails=0;err.textContent='';CUR=u;if(!CLOUD)sessionStorage.setItem(SESS,u.u);log('Seguridad','Inició sesión');if(CLOUD)subscribe();if(!allowed(location.hash.slice(1)))location.hash='panel';gate()});
+ await wait();btn.classList.replace('ld','ok');await new Promise(r=>setTimeout(r,380));back();fails=0;err.textContent='';CUR=u;if(!CLOUD)sessionStorage.setItem(SESS,u.u);log('Seguridad','Inició sesión');sesTick(0);if(CLOUD)subscribe();if(!allowed(location.hash.slice(1)))location.hash='panel';gate()});
 if(CLOUD)document.querySelector('#login details').remove();else $('#demoacc').innerHTML=S.USR.filter(u=>SEEDPW[u.u]&&u.u!=='admin').map(u=>`<button type="button" class="btn" data-fill="${esc(u.u)}"><span><b>${esc(u.u)}</b> · ${esc(u.rol)}</span><span class="mono">${esc(SEEDPW[u.u])}</span></button>`).join('');
 if(!CLOUD)$('#demoacc').addEventListener('click',e=>{const b=e.target.closest('[data-fill]');if(b){$('#lu').value=b.dataset.fill;$('#lp').value=SEEDPW[b.dataset.fill];$('#lp').focus()}});
 const portal=$('#portal'),inP=$('#inP'),upP=$('#upP'),cIn=$('#cIn'),cUp=$('#cUp');let swLock=false;
