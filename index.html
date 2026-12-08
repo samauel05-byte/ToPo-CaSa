@@ -8,6 +8,7 @@
 <link rel="alternate icon" href="favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="yerleny.css">
 <meta name="theme-color" content="#2c78bd">
 <meta name="claude:search" content="Prototipo navegable de un sistema de gestión para un departamento de topografía, con datos de ejemplo. Tiene once módulos: panel, solicitudes y proyectos, programación de salidas, inventario de equipos, datos de campo, planos, archivo técnico, personal, costos, reportes y administración. Se pueden crear solicitudes, cambiar estados, prestar equipos, aprobar planos e importar puntos desde CSV. Aplicación de una sola página con barra lateral, tablas y tarjetas.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -675,5 +676,6 @@ if(CLOUD)loadSb().then(async()=>{sb=supabase.createClient(CFG.url,CFG.key);const
  if(data.session){try{await loadAll();const me=S.USR.find(x=>x.id===data.session.user.id);if(me&&me.act&&!me.pend){CUR=me;subscribe()}else await sb.auth.signOut()}catch(e){}}gate()}).catch(()=>{$('#lerr').textContent='No se pudo cargar el servicio de datos. Revisa tu conexión.';$('#login').hidden=false});
 else initUsers().then(()=>{const u=S.USR.find(x=>x.u===sessionStorage.getItem(SESS));CUR=u&&u.act!==false?u:null;gate()});
 </script>
+<script src="yerleny.js"></script>
 </body>
 </html>
