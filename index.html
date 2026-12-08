@@ -9,6 +9,17 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="yerleny.css">
+<style>
+#lf .lbtn{position:relative;display:block;width:100%;box-sizing:border-box;margin-inline:auto;overflow:hidden;transition:width .35s cubic-bezier(.4,0,.2,1),border-radius .35s,background .25s,color .15s}
+#lf .lbtn.ld{width:44px;border-radius:50%;color:transparent;pointer-events:none}
+#lf .lbtn.ld::after{content:"";position:absolute;inset:0;margin:auto;width:20px;height:20px;border-radius:50%;border:3px solid rgba(42,32,0,.25);border-top-color:#2a2000;animation:lspin .7s linear infinite}
+#lf .lbtn.ok{width:44px;border-radius:50%;color:transparent;background:#2a9d5c}
+#lf .lbtn.ok::after{content:"";position:absolute;left:50%;top:50%;width:11px;height:20px;border:solid #fff;border-width:0 3px 3px 0;transform:translate(-50%,-62%) rotate(45deg)}
+#lf .lbtn.bad{animation:lshake .4s}
+@keyframes lspin{to{transform:rotate(360deg)}}
+@keyframes lshake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+@media(prefers-reduced-motion:reduce){#lf .lbtn,#lf .lbtn.ld::after{transition:none;animation-duration:1.6s}#lf .lbtn.bad{animation:none}}
+</style>
 <style>.pres{padding:10px 16px;border-top:1px solid var(--line);font-size:12px}.pres .ph{display:flex;align-items:center;gap:8px}.pres .pn{margin-left:auto;background:var(--brand);color:#fff;border-radius:999px;padding:0 7px;font-weight:700}.pres .pd{width:8px;height:8px;border-radius:50%;background:var(--ok,#2a9d5c);flex:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--ok,#2a9d5c) 25%,transparent)}.pres ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;max-height:140px;overflow:auto}.pres li{display:flex;gap:8px;align-items:center}.pres .pt{display:flex;flex-direction:column;min-width:0}.pres .pt b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pres small{color:var(--muted)}.pres p{margin:6px 0 0}</style>
 <meta name="theme-color" content="#2c78bd">
 <meta name="claude:search" content="Prototipo navegable de un sistema de gestión para un departamento de topografía, con datos de ejemplo. Tiene once módulos: panel, solicitudes y proyectos, programación de salidas, inventario de equipos, datos de campo, planos, archivo técnico, personal, costos, reportes y administración. Se pueden crear solicitudes, cambiar estados, prestar equipos, aprobar planos e importar puntos desde CSV. Aplicación de una sola página con barra lateral, tablas y tarjetas.">
@@ -648,13 +659,16 @@ function gate(){const lock=!CUR;$('#login').hidden=!lock;document.querySelectorA
 let idle;function bump(){clearTimeout(idle);if(CUR)idle=setTimeout(()=>{if(CUR){A.logout();toast('Sesión cerrada por inactividad')}},30*60e3)}
 ['click','keydown'].forEach(ev=>addEventListener(ev,bump));
 let fails=0,lockUntil=0;
-$('#lf').addEventListener('submit',async e=>{e.preventDefault();const err=$('#lerr'),name=$('#lu').value.trim(),pass=$('#lp').value;
+$('#lf').addEventListener('submit',async e=>{e.preventDefault();const err=$('#lerr'),name=$('#lu').value.trim(),pass=$('#lp').value,btn=$('#lf .lbtn');
+ if(btn.classList.contains('ld'))return;
  if(Date.now()<lockUntil){err.textContent=`Demasiados intentos. Espera ${Math.ceil((lockUntil-Date.now())/1000)} s.`;return}
+ btn.classList.remove('bad','ok');btn.classList.add('ld');btn.setAttribute('aria-busy','true');const t0=Date.now(),wait=()=>new Promise(r=>setTimeout(r,Math.max(0,650-(Date.now()-t0))));
+ const back=()=>{btn.classList.remove('ld','ok');btn.removeAttribute('aria-busy')};
  let u=null,msg='Usuario o contraseña incorrectos.';
  if(CLOUD){try{const r=await cloudLogin(name,pass);u=r.me||null;if(r.err)msg=r.err}catch(x){msg='No se pudo conectar con el servidor.'}}
  else{const x=S.USR.find(v=>v.u.toLowerCase()===name.toLowerCase());if(x&&x.h===await pwh(name,pass)){if(x.pend)msg='Tu solicitud está pendiente de aprobación por la jefatura.';else if(x.act===false)msg='Usuario desactivado. Contacta a la jefatura.';else u=x}}
- if(!u){fails++;if(fails>=5){lockUntil=Date.now()+30000;fails=0}err.classList.remove('lok');err.textContent=msg;if(!CLOUD){log('Seguridad',`Intento fallido de acceso (${name.slice(0,30)})`,'sistema');save()}return}
- fails=0;err.textContent='';CUR=u;if(!CLOUD)sessionStorage.setItem(SESS,u.u);log('Seguridad','Inició sesión');if(CLOUD)subscribe();if(!allowed(location.hash.slice(1)))location.hash='panel';gate()});
+ if(!u){await wait();back();btn.classList.add('bad');setTimeout(()=>btn.classList.remove('bad'),450);fails++;if(fails>=5){lockUntil=Date.now()+30000;fails=0}err.classList.remove('lok');err.textContent=msg;if(!CLOUD){log('Seguridad',`Intento fallido de acceso (${name.slice(0,30)})`,'sistema');save()}return}
+ await wait();btn.classList.replace('ld','ok');await new Promise(r=>setTimeout(r,380));back();fails=0;err.textContent='';CUR=u;if(!CLOUD)sessionStorage.setItem(SESS,u.u);log('Seguridad','Inició sesión');if(CLOUD)subscribe();if(!allowed(location.hash.slice(1)))location.hash='panel';gate()});
 if(CLOUD)document.querySelector('#login details').remove();else $('#demoacc').innerHTML=S.USR.filter(u=>SEEDPW[u.u]).map(u=>`<button type="button" class="btn" data-fill="${esc(u.u)}"><span><b>${esc(u.u)}</b> · ${esc(u.rol)}</span><span class="mono">${esc(SEEDPW[u.u])}</span></button>`).join('');
 if(!CLOUD)$('#demoacc').addEventListener('click',e=>{const b=e.target.closest('[data-fill]');if(b){$('#lu').value=b.dataset.fill;$('#lp').value=SEEDPW[b.dataset.fill];$('#lp').focus()}});
 const portal=$('#portal'),inP=$('#inP'),upP=$('#upP'),cIn=$('#cIn'),cUp=$('#cUp');let swLock=false;
