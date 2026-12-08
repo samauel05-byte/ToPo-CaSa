@@ -186,8 +186,8 @@
     return j;
   }
   const MSG = {
-    sin_clave: 'Todavía no tengo mi clave de IA. Quien administra el sistema debe agregar la variable **ANTHROPIC_API_KEY** en Vercel (Settings → Environment Variables) y volver a publicar. Mientras tanto puedes usar el sistema normalmente.',
-    clave_invalida: 'La clave de IA configurada en el servidor no es válida. Hay que revisarla en Vercel (ANTHROPIC_API_KEY).',
+    sin_clave: 'Todavía no tengo mi clave de IA. Quien administra el sistema debe agregar la variable **GEMINI_API_KEY** (gratis en Google AI Studio) en Vercel (Settings → Environment Variables) y volver a publicar. Mientras tanto puedes usar el sistema normalmente.',
+    clave_invalida: 'La clave de IA configurada en el servidor no es válida. Hay que revisarla en Vercel (GEMINI_API_KEY).',
     limite: 'Hay demasiadas consultas seguidas. Espera unos minutos y vuelve a intentarlo.',
     ia_no_disponible: 'El servicio de IA no respondió. Inténtalo de nuevo en un momento.',
     red: 'No pude conectarme con el servidor. Revisa tu conexión e inténtalo otra vez.',

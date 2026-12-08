@@ -1,12 +1,15 @@
 /* Yerleny · asistente de IA de ToPo-CaSa.
-   Función serverless (Vercel). La clave de Anthropic vive SOLO aquí, como variable de entorno:
-     ANTHROPIC_API_KEY  (obligatoria)
-     YERLENY_MODEL      (opcional, por defecto claude-sonnet-5-5)
-     YERLENY_CODE       (opcional: si se define, el chat pide ese código de acceso)
-   El navegador ejecuta las herramientas sobre sus propios datos; aquí solo se conversa con el modelo. */
+   Función serverless (Vercel). La clave de IA vive SOLO aquí, como variable de entorno:
+     GEMINI_API_KEY     Google Gemini (gratis en Google AI Studio)  — se usa si existe
+     ANTHROPIC_API_KEY  Anthropic Claude                            — alternativa
+     YERLENY_PROVIDER   (opcional) "gemini" o "anthropic" para forzar uno
+     YERLENY_MODEL      (opcional) modelo; por defecto gemini-3.5-flash-lite / claude-sonnet-5-5
+     YERLENY_CODE       (opcional) si se define, el chat pide ese código de acceso
+   El navegador ejecuta las herramientas sobre sus propios datos; aquí solo se conversa con el modelo.
+   El contrato con el navegador usa bloques estilo Anthropic (text / tool_use / tool_result);
+   para Gemini se convierten aquí. */
 const crypto = require('crypto');
 
-const MODEL = process.env.YERLENY_MODEL || 'claude-sonnet-5-5';
 const MAX_MSGS = 40, MAX_CHARS = 90000, MAX_TOKENS = 1200;
 const hits = new Map();           // ip -> [timestamps]
 let day = '', dayN = 0;           // tope diario global (por instancia)
@@ -73,7 +76,7 @@ function validar(body) {
     for (const b of c) {
       if (!b || typeof b !== 'object') return null;
       if (b.type === 'text' && typeof b.text === 'string') blocks.push({ type: 'text', text: b.text });
-      else if (b.type === 'tool_use' && m.role === 'assistant' && typeof b.id === 'string' && typeof b.name === 'string') blocks.push({ type: 'tool_use', id: b.id, name: b.name, input: b.input && typeof b.input === 'object' ? b.input : {} });
+      else if (b.type === 'tool_use' && m.role === 'assistant' && typeof b.id === 'string' && typeof b.name === 'string') blocks.push({ type: 'tool_use', id: b.id, name: b.name, input: b.input && typeof b.input === 'object' ? b.input : {}, ...(typeof b.sig === 'string' && b.sig.length < 20000 ? { sig: b.sig } : {}) });
       else if (b.type === 'tool_result' && m.role === 'user' && typeof b.tool_use_id === 'string') blocks.push({ type: 'tool_result', tool_use_id: b.tool_use_id, content: String(b.content ?? '').slice(0, 30000), ...(b.is_error ? { is_error: true } : {}) });
       else return null;
     }
@@ -88,6 +91,83 @@ function igual(a, b) {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
+
+/* ---------- proveedores de IA ---------- */
+function proveedor() {
+  const f = String(process.env.YERLENY_PROVIDER || '').toLowerCase();
+  const g = process.env.GEMINI_API_KEY, a = process.env.ANTHROPIC_API_KEY;
+  if (f === 'anthropic') return a ? 'anthropic' : null;
+  if (f === 'gemini') return g ? 'gemini' : null;
+  return g ? 'gemini' : a ? 'anthropic' : null;
+}
+
+async function conAnthropic(messages, ctx, signal) {
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST', signal,
+    headers: { 'content-type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify({ model: process.env.YERLENY_MODEL || 'claude-sonnet-5-5', max_tokens: MAX_TOKENS, system: system(ctx), tools: TOOLS,
+      messages: messages.map(m => ({ role: m.role, content: m.content.map(b => { if (b.type === 'tool_use') { const { sig, ...x } = b; return x } return b }) })) })
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) return { status: r.status };
+  return { content: (data.content || []).filter(b => b.type === 'text' || b.type === 'tool_use'), stop_reason: data.stop_reason };
+}
+
+/* Gemini usa un subconjunto de OpenAPI: tipos en mayúsculas y sin campos vacíos. */
+function schemaG(x) {
+  if (Array.isArray(x)) return x.map(schemaG);
+  if (!x || typeof x !== 'object') return x;
+  const o = {};
+  for (const k in x) {
+    if (k === 'description' && !x[k]) continue;
+    o[k] = k === 'type' && typeof x[k] === 'string' ? x[k].toUpperCase() : schemaG(x[k]);
+  }
+  return o;
+}
+const idHerr = nombre => nombre + '~' + crypto.randomBytes(4).toString('hex');
+const nombreDe = id => String(id).split('~')[0];
+
+function aGemini(messages) {
+  return messages.map(m => {
+    if (m.role === 'assistant') {
+      return { role: 'model', parts: m.content.map(b => b.type === 'text' ? { text: b.text }
+        : { functionCall: { name: b.name, args: b.input || {} }, ...(b.sig ? { thoughtSignature: b.sig } : {}) }) };
+    }
+    return { role: 'user', parts: m.content.map(b => b.type === 'text' ? { text: b.text }
+      : { functionResponse: { name: nombreDe(b.tool_use_id), response: b.is_error ? { error: b.content } : { result: b.content } } }) };
+  });
+}
+
+async function conGemini(messages, ctx, signal) {
+  const modelo = process.env.YERLENY_MODEL || 'gemini-3.5-flash-lite';
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(modelo) + ':generateContent';
+  const pedir = () => fetch(url, {
+    method: 'POST', signal,
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system(ctx) }] },
+      contents: aGemini(messages),
+      tools: [{ functionDeclarations: TOOLS.map(t => ({ name: t.name, description: t.description, parameters: schemaG(t.input_schema) })) }],
+      toolConfig: { functionCallingConfig: { mode: 'AUTO' } },
+      generationConfig: { maxOutputTokens: MAX_TOKENS * 2, temperature: 0.3 }
+    })
+  });
+  let r = await pedir();
+  if (r.status === 503) { await new Promise(x => setTimeout(x, 1500)); r = await pedir(); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { if (process.env.YERLENY_DEBUG) console.error('gemini', r.status, JSON.stringify(data).slice(0, 500)); return { status: r.status, detalle: data && data.error && data.error.message }; }
+  const cand = data.candidates && data.candidates[0];
+  const parts = (cand && cand.content && cand.content.parts) || [];
+  const content = [];
+  for (const p of parts) {
+    if (p.thought) continue;
+    if (typeof p.text === 'string' && p.text) content.push({ type: 'text', text: p.text });
+    else if (p.functionCall) content.push({ type: 'tool_use', id: idHerr(p.functionCall.name), name: p.functionCall.name, input: p.functionCall.args || {}, ...(p.thoughtSignature ? { sig: p.thoughtSignature } : {}) });
+  }
+  if (!content.length) content.push({ type: 'text', text: 'No pude responder a eso. ¿Puedes decirlo de otra forma?' });
+  return { content, stop_reason: content.some(b => b.type === 'tool_use') ? 'tool_use' : 'end_turn' };
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const fail = (code, error, extra = {}) => res.status(code).json({ error, ...extra });
@@ -96,8 +176,8 @@ module.exports = async (req, res) => {
   const origin = req.headers.origin;
   if (origin) { try { if (new URL(origin).host !== req.headers.host) return fail(403, 'origen'); } catch { return fail(403, 'origen'); } }
 
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) return fail(503, 'sin_clave');
+  const prov = proveedor();
+  if (!prov) return fail(503, 'sin_clave');
   const code = process.env.YERLENY_CODE;
   if (code && !igual(req.headers['x-yerleny-code'], code)) return fail(401, 'codigo');
 
@@ -116,18 +196,13 @@ module.exports = async (req, res) => {
 
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 55000);
   try {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST', signal: ctl.signal,
-      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: MODEL, max_tokens: MAX_TOKENS, system: system(body.contexto || {}), tools: TOOLS, messages })
-    });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      if (r.status === 401 || r.status === 403) return fail(502, 'clave_invalida');
-      if (r.status === 429) return fail(429, 'limite');
+    const out = await (prov === 'gemini' ? conGemini : conAnthropic)(messages, body.contexto || {}, ctl.signal);
+    if (out.status) {
+      if (out.status === 401 || out.status === 403 || (out.status === 400 && /api key|API_KEY/i.test(out.detalle || ''))) return fail(502, 'clave_invalida');
+      if (out.status === 429) return fail(429, 'limite');
       return fail(502, 'ia_no_disponible');
     }
-    return res.status(200).json({ content: data.content || [], stop_reason: data.stop_reason });
+    return res.status(200).json({ content: out.content, stop_reason: out.stop_reason });
   } catch (e) {
     return fail(e && e.name === 'AbortError' ? 504 : 502, 'ia_no_disponible');
   } finally { clearTimeout(timer); }

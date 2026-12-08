@@ -71,8 +71,9 @@ Botón flotante «Yerleny» (abajo a la derecha). Se le escribe en español lo q
 
 | Variable | Obligatoria | Para qué |
 | --- | --- | --- |
-| `ANTHROPIC_API_KEY` | sí | clave de la API de Anthropic |
-| `YERLENY_MODEL` | no | modelo (por defecto `claude-sonnet-5-5`) |
+| `GEMINI_API_KEY` | sí (o la de Anthropic) | clave gratuita de Google AI Studio (aistudio.google.com/apikey) |
+| `ANTHROPIC_API_KEY` | alternativa | clave de la API de Anthropic, si no hay de Gemini |
+| `YERLENY_MODEL` | no | modelo (por defecto `gemini-3.5-flash-lite` o `claude-sonnet-5-5`) |
 | `YERLENY_CODE` | no | si se define, el chat pide ese código de acceso; recomendado, porque el sistema en modo local no tiene servidor de usuarios |
 
 Después, volver a desplegar. Sin la clave, el chat avisa que falta y el resto del sistema funciona igual. El servidor limita 30 consultas por IP cada 10 minutos y 1 500 al día.
