@@ -204,6 +204,7 @@ main>*{flex:none}main.enter>*{animation:rise .35s ease both}main.enter>*:nth-chi
 </div>
 <dialog id="dlg"></dialog>
 <input type="file" id="file" accept=".csv,.txt" hidden>
+<input type="file" id="fileEq" accept=".csv,.txt" hidden>
 <div id="toast" role="status"></div>
 
 <style>
@@ -315,7 +316,7 @@ const ROLES={'Jefe de departamento':{mods:'*',w:'*'},
  'Dibujante':{mods:['panel','proyectos','equipos','campo','gabinete','archivo','personal','reportes'],w:['gabinete','archivo']},
  'Solo consulta':{mods:['panel','proyectos','programacion','equipos','campo','gabinete','archivo','personal','costos','reportes'],w:[]}};
 const allowed=m=>{const r=ROLES[CUR?.rol];return !!r&&(r.mods==='*'||r.mods.includes(m))};
-const FREE=new Set(['s-day','s-all','c-exp','k-csv','aud-csv','r-print','d-view','d-dl','pl-hist','ir-p','p-sel','e-sel','e-hist','pl-sel','tab','alertas','r-copy','r-csv','logout','mypass','theme','view']);
+const FREE=new Set(['e-exp','s-day','s-all','c-exp','k-csv','aud-csv','r-print','d-view','d-dl','pl-hist','ir-p','p-sel','e-sel','e-hist','pl-sel','tab','alertas','r-copy','r-csv','logout','mypass','theme','view']);
 const modOf=a=>a==='campo'?'campo':a==='exportar'||a==='reset'?'admin':({per:'personal',p:'proyectos',s:'programacion',e:'equipos',c:'campo',pl:'gabinete',d:'archivo',k:'costos',u:'admin',cat:'admin'})[a.split('-')[0]];
 function canDo(a){if(FREE.has(a))return true;const r=ROLES[CUR?.rol];if(!r)return false;if(a==='pl-apr'||a==='pl-rej')return CUR.rol==='Jefe de departamento';return r.w==='*'||r.w.includes(modOf(a))}
 const jefes=()=>S.USR.filter(x=>x.rol==='Jefe de departamento'&&x.act!==false).length;
@@ -461,7 +462,7 @@ programacion(){const days=[...Array(7)].map((_,i)=>plus(i));
  <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" data-act="s-rep" data-id="${s.id}" ${s.estado==='Completada'?'disabled':''}>Reprogramar</button><button class="btn brand" data-act="s-conf" data-id="${s.id}" ${s.estado==='Confirmada'||s.estado==='Completada'?'disabled':''}>${s.estado==='Confirmada'||s.estado==='Completada'?'Confirmada':'Confirmar salida'}</button><button class="btn ok" data-act="s-done" data-id="${s.id}" ${s.estado==='Completada'?'disabled':''}>Completar</button><button class="btn bad" data-act="s-del" data-id="${s.id}">Cancelar</button></div></div>`).join('')||`<div class="card empty">${S.dia?'No hay salidas ese día. Usa "Asignar brigada" para programar una.':'No hay salidas programadas.'}</div>`}</div>`},
 
 equipos(){const cnt=k=>S.EQ.filter(e=>e.estado===k).length;
- return `<div class="bar"><button class="btn pri" data-act="e-new">+ Registrar equipo</button><button class="btn" data-act="e-lend">Prestar</button><button class="btn" data-act="e-ret">Devolver</button><button class="btn" data-act="e-mnt">Enviar a mantenimiento</button><button class="btn" data-act="e-cal">Registrar calibración</button><button class="btn" data-act="e-edit">Editar</button><button class="btn bad" data-act="e-del">Eliminar</button><span class="sp muted">Selecciona una fila para actuar · ${S.EQ.length} instrumentos</span></div>
+ return `<div class="bar"><button class="btn pri" data-act="e-new">+ Registrar equipo</button><button class="btn" data-act="e-lend">Prestar</button><button class="btn" data-act="e-ret">Devolver</button><button class="btn" data-act="e-mnt">Enviar a mantenimiento</button><button class="btn" data-act="e-cal">Registrar calibración</button><button class="btn" data-act="e-edit">Editar</button><button class="btn" data-act="e-imp">Importar</button><button class="btn" data-act="e-exp">Exportar</button><button class="btn bad" data-act="e-del">Eliminar</button><span class="sp muted">Selecciona una fila para actuar · ${S.EQ.length} instrumentos</span></div>
  <div class="kpis"><div class="kpi"><b style="color:var(--ok)">${cnt('Disponible')}</b><span>Disponibles</span></div><div class="kpi"><b style="color:var(--info)">${cnt('En uso')}</b><span>En uso</span></div><div class="kpi"><b style="color:var(--warn)">${cnt('En mantenimiento')}</b><span>En mantenimiento</span></div><div class="kpi"><b style="color:var(--bad)">${S.EQ.filter(e=>daysTo(e.cal)<0).length}</b><span>Calibración vencida</span></div></div>
  <div class="tw"><table><thead><tr><th>Código / serie</th><th>Instrumento</th><th>Estado</th><th>Responsable / ubicación</th><th>Próx. calibración</th><th></th></tr></thead><tbody>
  ${S.EQ.filter(hit).map(e=>{const d=daysTo(e.cal),cl=d<0?'bad':d<=30?'warn':'ok';return `<tr class="pick ${e.id===S.sel.e?'sel':''}" data-act="e-sel" data-id="${e.id}"><td><span class="code">${e.id}</span><div class="sm mono muted">${esc(e.serie)}</div></td><td><b>${esc(e.nom)}</b><div class="sm muted">${esc(e.cat)}</div></td><td>${pill(e.estado)}</td><td>${esc(e.resp)}</td><td class="mono" style="min-width:130px;${d<0?'color:var(--bad);font-weight:600':''}">${e.cal}${d<0?'<div class="sm">VENCIDA</div>':''}<div class="meter" style="margin:4px 0 0"><i style="width:${d<0?100:Math.max(4,Math.min(100,d/365*100))}%;background:var(--${cl})"></i></div></td><td><button class="btn" data-act="e-hist" data-id="${e.id}">Historial</button></td></tr>`}).join('')}
@@ -558,6 +559,8 @@ const A={
 'e-lend'(){const id=need('e','Selecciona un equipo');if(!id)return;const e=S.EQ.find(x=>x.id===id);if(e.estado!=='Disponible')return toast(`${e.id} no está disponible`);if(daysTo(e.cal)<0)return toast(`${e.id} tiene la calibración vencida. No se puede prestar.`);form('Prestar '+e.id,[{id:'a',label:'Responsable',type:'select',options:S.PER.map(p=>p.n)},{id:'p',label:'Proyecto',type:'select',options:S.P.filter(p=>p.estado!=='Entregado').map(p=>p.id)}],v=>{e.estado='En uso';e.resp=`${v.a} (${v.p})`;e.hist.unshift(`Prestado a ${v.a} para ${v.p}`);log('Inventario',`Prestó ${e.id} a ${v.a}`);toast('Préstamo registrado')},'Prestar')},
 'e-ret'(){const id=need('e','Selecciona un equipo');if(!id)return;const e=S.EQ.find(x=>x.id===id);if(e.estado==='Disponible')return toast(`${e.id} ya está en almacén`);e.estado='Disponible';e.resp='Almacén de topografía';e.hist.unshift('Devuelto a almacén');log('Inventario',`Recibió ${e.id} en almacén`);toast('Equipo devuelto')},
 'e-mnt'(){const id=need('e','Selecciona un equipo');if(!id)return;const e=S.EQ.find(x=>x.id===id);e.estado='En mantenimiento';e.resp='Taller externo';e.hist.unshift('Enviado a mantenimiento');log('Inventario',`Envió ${e.id} a mantenimiento`);toast('Enviado a mantenimiento')},
+'e-imp'(){$('#fileEq').click()},
+'e-exp'(){csvDL('equipos-'+iso(T0)+'.csv',[['Código','Serie','Instrumento','Categoría','Estado','Responsable','Próxima calibración']].concat(S.EQ.map(e=>[e.id,e.serie||'',e.nom,e.cat,e.estado,e.resp,e.cal])));toast(`${S.EQ.length} equipos exportados`)},
 'e-hist'(d){const e=S.EQ.find(x=>x.id===d.id);info('Historial de '+e.id,`<ul class="list">${e.hist.map(h=>`<li>${esc(h)}</li>`).join('')||'<li class="muted">Sin movimientos.</li>'}</ul>`)},
 'c-imp'(){$('#file').click()},
 'c-val'(){const l=S.LIB[S.lib];const ids=new Set();let bad=0;l.pts.forEach(p=>{if(ids.has(p[0])||[1,2,3].some(i=>!isFinite(+p[i])))bad++;ids.add(p[0])});l.ok=!bad;log('Datos de campo',`Validó ${l.arch}: ${bad?bad+' puntos con error':'sin errores'}`);toast(bad?`${bad} puntos duplicados o no numéricos`:`${l.pts.length} puntos validados`)},
@@ -635,7 +638,23 @@ const A={
 
 document.addEventListener('click',e=>{if(e.target.closest('[data-close]'))return $('#dlg').close();if(e.target.closest('#dlg a'))$('#dlg').close();
  const b=e.target.closest('button[data-act]')||e.target.closest('[data-act]');if(!b||!A[b.dataset.act])return;if(!canDo(b.dataset.act))return toast(`Tu rol (${CUR?.rol||'sin sesión'}) no permite esta acción`);A[b.dataset.act](b.dataset);if(!$('#dlg').open)render()});
+const CATEQ=['Estaciones totales','GPS/GNSS','Drones','Niveles','Prismas y accesorios'];
+function parseCSV(tx){tx=tx.replace(/^\uFEFF/,'');const first=tx.split(/\r?\n/)[0]||'';const sep=first.includes(';')?';':first.includes('\t')?'\t':',';const rows=[];let r=[],c='',q=false;
+ for(let i=0;i<tx.length;i++){const ch=tx[i];if(q){if(ch==='"'){if(tx[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}else if(ch==='"')q=true;else if(ch===sep){r.push(c);c=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&tx[i+1]==='\n')i++;r.push(c);c='';if(r.some(x=>x.trim()))rows.push(r.map(x=>x.trim()));r=[]}else c+=ch}
+ r.push(c);if(r.some(x=>x.trim()))rows.push(r.map(x=>x.trim()));return rows}
+function importEq(tx){const nz=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();const rows=parseCSV(tx);if(!rows.length)return toast('El archivo está vacío');
+ let col={id:0,serie:1,nom:2,cat:3,cal:4};const hd=rows[0].map(nz);
+ if(hd.some(x=>/^(codigo|instrumento|serie)$/.test(x))){rows.shift();const f=(...n)=>{const i=hd.findIndex(x=>n.some(k=>x.startsWith(k)));return i};col={id:f('codigo','id'),serie:f('serie'),nom:f('instrumento','nombre'),cat:f('categoria'),cal:f('proxima','calibracion','vencimiento')}}
+ const g=(r,k)=>col[k]>=0?(r[col[k]]||''):'';let nuevos=0,act=0,mal=0;
+ rows.forEach(r=>{const id=g(r,'id'),nom=g(r,'nom');if(!id||!nom){mal++;return}
+  let cat=CATEQ.find(c=>nz(c)===nz(g(r,'cat')))||CATEQ.find(c=>nz(g(r,'cat')).length>2&&nz(c).includes(nz(g(r,'cat'))));let cal=g(r,'cal');if(!/^\d{4}-\d{2}-\d{2}$/.test(cal)){const m=cal.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);cal=m?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:plus(180)}
+  const e=S.EQ.find(x=>nz(x.id)===nz(id));
+  if(e){e.nom=nom;if(g(r,'serie'))e.serie=g(r,'serie');if(cat)e.cat=cat;e.cal=cal;act++}
+  else{S.EQ.push({id,serie:g(r,'serie'),nom,cat:cat||CATEQ[0],cal,estado:'Disponible',resp:'Almacén de topografía',hist:['Alta por importación']});nuevos++}});
+ if(!nuevos&&!act)return toast('No se encontraron equipos. Columnas: código, serie, instrumento, categoría, próxima calibración');
+ log('Inventario',`Importó equipos: ${nuevos} nuevos, ${act} actualizados`);toast(`${nuevos} equipos nuevos, ${act} actualizados${mal?`, ${mal} filas omitidas`:''}`);render()}
 document.addEventListener('change',e=>{const t=e.target;
+ if(t.id==='fileEq'&&t.files[0]){if(!canDo('e-imp'))return toast('Tu rol no permite importar equipos');t.files[0].text().then(tx=>{t.value='';importEq(tx)})}
  if(t.id==='fEstado'){S.fEstado=t.value;render()}
  if(t.id==='lib'){S.lib=+t.value;render()}
  if(t.id==='file'&&t.files[0]){if(!canDo('c-imp'))return toast('Tu rol no permite importar datos');const f=t.files[0];f.text().then(tx=>{t.value='';const pts=tx.replace(/^\uFEFF/,'').split(/\r?\n/).map(l=>{const sep=l.includes(';')?';':l.includes('\t')?'\t':l.includes(',')?',':/\s+/;const dc=sep===';'||sep==='\t'||sep===/\s+/;return l.trim().split(sep).map(c=>{c=c.trim();return dc&&/^-?\d+,\d+$/.test(c)?c.replace(',','.'):c})}).filter(c=>c.length>=4&&isFinite(+c[1])&&isFinite(+c[2])&&isFinite(+c[3])).map(c=>[c[0],+c[1],+c[2],+c[3],c[4]||'']);
