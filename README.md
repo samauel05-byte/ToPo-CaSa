@@ -56,3 +56,23 @@ En modo local el login es una barrera de interfaz, no seguridad real (quien abra
 
 - Logo propio (`logo.svg`: teodolito sobre curvas de nivel, azul y dorado), favicon (`favicon.svg`, `favicon-32.png`), `apple-touch-icon.png`, iconos PWA y `manifest.webmanifest`.
 - Todos los botones funcionan: crear/editar/eliminar en proyectos, programación, equipos, campo, gabinete, archivo (con subida y descarga real de archivos), personal y catálogos; exportaciones CSV, impresión de reportes y bitácora.
+
+## Yerleny, la asistente de IA
+
+Botón flotante «Yerleny» (abajo a la derecha). Se le escribe en español lo que se necesita y lo hace sobre los datos del sistema, respetando el rol de quien inició sesión:
+
+- Consultar proyectos, salidas, equipos, personal, libretas, planos, documentos y alertas.
+- Crear y editar solicitudes, cambiar su estado, programar/confirmar/completar/reprogramar salidas, prestar/devolver equipos y abrir módulos.
+- Eliminar un proyecto o cancelar una salida **siempre pide confirmación** en el chat.
+
+**Cómo funciona:** el navegador envía la conversación a `api/yerleny.js` (función de Vercel), que habla con la API de Anthropic. La clave nunca llega al navegador. Las herramientas se ejecutan en el navegador, sobre sus propios datos; solo viaja a la IA lo que Yerleny consulta.
+
+**Activarla (una vez):** en Vercel → proyecto → Settings → Environment Variables:
+
+| Variable | Obligatoria | Para qué |
+| --- | --- | --- |
+| `ANTHROPIC_API_KEY` | sí | clave de la API de Anthropic |
+| `YERLENY_MODEL` | no | modelo (por defecto `claude-sonnet-5-5`) |
+| `YERLENY_CODE` | no | si se define, el chat pide ese código de acceso; recomendado, porque el sistema en modo local no tiene servidor de usuarios |
+
+Después, volver a desplegar. Sin la clave, el chat avisa que falta y el resto del sistema funciona igual. El servidor limita 30 consultas por IP cada 10 minutos y 1 500 al día.
