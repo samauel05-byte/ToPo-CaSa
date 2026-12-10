@@ -90,3 +90,9 @@ Cuenta `admin` (contraseña inicial `Admin2026!`, no aparece en la lista demo; c
 ## Actividad por usuario
 
 En **Administración → Actividad por usuario** (Jefe de departamento y Administrador): último acceso, número de sesiones, **tiempo activo** (pestaña visible y con uso en los últimos 2 min), acciones registradas y quién está activo ahora. «Ver actividad» muestra las últimas sesiones y lo que hizo cada persona; se puede exportar a CSV. Los datos se guardan en el navegador donde se usa el sistema; para verlos de todos desde un solo lugar hace falta activar la nube.
+
+## Uso en campo (sin internet) y avisos
+
+ToPo-CaSa es instalable (Android: «Instalar app»; iPhone: «Compartir → Agregar a inicio») y funciona **sin internet** gracias a `sw.js`: tras la primera visita con señal, la app abre, inicia sesión y trabaja con los datos guardados en el dispositivo. Un aviso inferior indica cuando no hay conexión (Yerleny sí necesita internet). Los datos viven en cada dispositivo; compartirlos entre brigadas exige activar la nube.
+
+**Avisos:** en «Alertas → Activar avisos» el dispositivo recibe un resumen diario (salidas de hoy, calibraciones vencidas, entregas atrasadas, planos por aprobar), sin repetirlo. Funciona al abrir la app o mientras está abierta; los avisos con la app cerrada requieren un servidor de notificaciones push (nube).
