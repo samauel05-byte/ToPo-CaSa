@@ -91,6 +91,12 @@ Cuenta `admin` (contraseña inicial `Admin2026!`, no aparece en la lista demo; c
 
 En **Administración → Actividad por usuario** (Jefe de departamento y Administrador): último acceso, número de sesiones, **tiempo activo** (pestaña visible y con uso en los últimos 2 min), acciones registradas y quién está activo ahora. «Ver actividad» muestra las últimas sesiones y lo que hizo cada persona; se puede exportar a CSV. Los datos se guardan en el navegador donde se usa el sistema; para verlos de todos desde un solo lugar hace falta activar la nube.
 
+### Yerleny: respuesta en vivo, archivos y resumen matutino
+- **En vivo**: con Gemini la respuesta aparece mientras se escribe (SSE).
+- **Archivos adjuntos**: al adjuntar con 📎, Yerleny lee el contenido (texto/CSV/JSON/KML en el mensaje; PDF e imágenes ≤ 2 MB como archivo) y responde preguntas como «resume este informe». También puede archivarlos con `guardar_adjunto`.
+- **Informes**: «hazme el informe del proyecto X» abre el PDF del proyecto.
+- **Resumen matutino**: la primera vez que alguien entra cada día, Yerleny deja un resumen de salidas, calibraciones vencidas y planos pendientes, y el botón parpadea.
+
 ## Uso en campo (sin internet) y avisos
 
 ToPo-CaSa es instalable (Android: «Instalar app»; iPhone: «Compartir → Agregar a inicio») y funciona **sin internet** gracias a `sw.js`: tras la primera visita con señal, la app abre, inicia sesión y trabaja con los datos guardados en el dispositivo. Un aviso inferior indica cuando no hay conexión (Yerleny sí necesita internet). Los datos viven en cada dispositivo; compartirlos entre brigadas exige activar la nube.
