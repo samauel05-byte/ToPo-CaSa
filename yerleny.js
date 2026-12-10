@@ -25,7 +25,7 @@
     gestionar_personal: i => 'per-' + ({ crear: 'new', editar: 'edit', eliminar: 'del' })[i.accion],
     gestionar_plano: i => (i.accion === 'aprobar' ? 'pl-apr' : i.accion === 'rechazar' ? 'pl-rej' : 'pl-new'),
     gestionar_libreta: () => 'c-pt', gestionar_documento: () => 'd-new', actualizar_costos: () => 'k-edit', gestionar_catalogo: () => 'cat-add' };
-  PERM.guardar_adjunto = () => null;
+  PERM.guardar_adjunto = () => null; PERM.generar_informe = () => null;
   const CATS = ['Estaciones totales', 'GPS/GNSS', 'Drones', 'Niveles', 'Prismas y accesorios'], FACT = ['Sin presupuesto', 'Presupuesto aprobado', 'En ejecución', 'Facturado 50% (anticipo)', 'Listo para facturar', 'Pagado / cerrado'];
   const findPer = n => { const k = norm(n); return S.PER.find(x => norm(x.n) === k) || S.PER.find(x => norm(x.n).includes(k) && k.length > 2) };
   const findPl = id => { const k = norm(id).replace(/\s/g, ''); return S.PL.find(x => norm(x.id) === k) };
@@ -278,6 +278,12 @@
       return bad('Acción inválida.');
     },
 
+    generar_informe({ proyecto }) {
+      const p = findP(proyecto || ''); if (!p) return bad(`No existe el proyecto «${proyecto}».`);
+      if (typeof imprimirInforme !== 'function') return bad('Los informes no están disponibles.');
+      imprimirInforme(p); return good(`Informe de ${p.id} listo: en la ventana de impresión elige «Guardar como PDF».`, `Generé el informe de ${p.id}`);
+    },
+
     async guardar_adjunto(a) {
       const f = files.get(a.archivo) || [...files.values()].find(x => norm(x.name) === norm(a.archivo || '')) || (files.size === 1 && !a.archivo ? [...files.values()][0] : null);
       if (!f) return bad('No encuentro ese archivo adjunto. El usuario debe adjuntarlo con el clip 📎 del chat.');
@@ -327,19 +333,27 @@
 
   /* ---------- conversación ---------- */
   const store = () => 'yerleny.v1:' + (CUR ? CUR.u : '');
-  function persist() { try { sessionStorage.setItem(store(), JSON.stringify({ hist, ui: ui.filter(x => x.k !== 'c' || x.st !== 'p') })) } catch (e) { } }
+  function persist() { try { sessionStorage.setItem(store(), JSON.stringify({ hist: hist.map(m => Array.isArray(m.content) && m.content.some(b => b.type === 'file') ? { ...m, content: m.content.map(b => b.type === 'file' ? { type: 'text', text: `[archivo «${b.name}» leído antes]` } : b) } : m), ui: ui.filter(x => x.k !== 'c' || x.st !== 'p') })) } catch (e) { } }
   function load() { try { const j = JSON.parse(sessionStorage.getItem(store()) || 'null'); hist = j?.hist || []; ui = j?.ui || [] } catch (e) { hist = []; ui = [] } }
-  function trim() { while (hist.length > 30) { let i = 1; while (i < hist.length && !(hist[i].role === 'user' && typeof hist[i].content === 'string')) i++; if (i >= hist.length) break; hist.splice(0, i) } }
+  function trim() { while (hist.length > 30) { let i = 1; while (i < hist.length && !(hist[i].role === 'user' && (typeof hist[i].content === 'string' || (Array.isArray(hist[i].content) && !hist[i].content.some(b => b.type === 'tool_result'))))) i++; if (i >= hist.length) break; hist.splice(0, i) } }
 
   class YErr extends Error { constructor(code, status) { super(code); this.code = code; this.status = status } }
-  async function call() {
+  async function call(onDelta) {
     trim();
     let r; try {
-      r = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json', ...(code ? { 'x-yerleny-code': code } : {}) }, body: JSON.stringify({ messages: hist, contexto: { fecha: plus(0), usuario: CUR.n, rol: CUR.rol } }) });
+      r = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json', ...(code ? { 'x-yerleny-code': code } : {}) }, body: JSON.stringify({ stream: true, messages: hist, contexto: { fecha: plus(0), usuario: CUR.n, rol: CUR.rol } }) });
     } catch (e) { throw new YErr('red', 0) }
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new YErr(j.error || 'error', r.status);
-    return j;
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new YErr(j.error || 'error', r.status) }
+    if (!(r.headers.get('content-type') || '').includes('text/event-stream')) return await r.json();
+    const dec = new TextDecoder(); let buf = '', fin = null;
+    const proc = bloque => { const l = bloque.split(/\r?\n/).find(x => x.startsWith('data:')); if (!l) return; let o; try { o = JSON.parse(l.slice(5)) } catch { return } if (o.t && onDelta) onDelta(o.t); if (o.done) fin = o.done; if (o.error) throw new YErr(o.error, 502) };
+    try {
+      const rd = r.body.getReader();
+      for (;;) { const { value, done } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); let i; while ((i = buf.search(/\r?\n\r?\n/)) >= 0) { proc(buf.slice(0, i)); buf = buf.slice(i).replace(/^\r?\n\r?\n/, '') } }
+      if (buf.trim()) proc(buf);
+    } catch (e) { if (e instanceof YErr) throw e; throw new YErr('red', 0) }
+    if (!fin) throw new YErr('ia_no_disponible', 502);
+    return fin;
   }
   const MSG = {
     sin_clave: 'Todavía no tengo mi clave de IA. Quien administra el sistema debe agregar la variable **GEMINI_API_KEY** (gratis en Google AI Studio) en Vercel (Settings → Environment Variables) y volver a publicar. Mientras tanto puedes usar el sistema normalmente.',
@@ -356,16 +370,39 @@
     el.innerHTML = att.map((f, i) => `<span class="yachip">📎 ${escY(f.name)} <small>${fmtSize(f.size)}</small><button type="button" data-yx="${i}" aria-label="Quitar ${escY(f.name)}">×</button></span>`).join('');
   }
   const escY = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const TEXTO = /\.(txt|csv|md|json|kml|geojson|xml|log|tsv|gpx)$/i, MAXF = 2 * 1048576;
+  const b64 = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(f) });
+  async function leerAdjuntos(lista) {
+    const notas = [], bloques = [];
+    for (const f of lista) {
+      const d = `«${f.name}» (${fmtSize(f.size)}${f.type ? ', ' + f.type : ''})`;
+      try {
+        if (f.type.startsWith('text/') || TEXTO.test(f.name)) { const t = (await f.text()).slice(0, 40000); notas.push(`${d}. Contenido:\n\`\`\`\n${t}\n\`\`\``) }
+        else if (['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(f.type) && f.size <= MAXF) { bloques.push({ type: 'file', mime: f.type, name: f.name, data: await b64(f) }); notas.push(`${d}. Va adjunto para que lo leas.`) }
+        else notas.push(`${d}. No puedo leer este formato (o pesa más de 2 MB), pero se puede archivar con guardar_adjunto.`);
+      } catch (e) { notas.push(`${d}. No pude leerlo.`) }
+    }
+    return { notas, bloques };
+  }
+  const quitarArchivosViejos = () => hist.forEach(m => { if (Array.isArray(m.content) && m.content.some(b => b.type === 'file')) m.content = m.content.map(b => b.type === 'file' ? { type: 'text', text: `[archivo «${b.name}» leído antes]` } : b) });
   async function send(text) {
     text = String(text || '').trim(); if (busy || (!text && !att.length) || !CUR) return;
-    if (att.length) { att.forEach(f => files.set(f.name, f)); const l = att.map(f => `«${f.name}» (${fmtSize(f.size)}${f.type ? ', ' + f.type : ''})`).join('; '); text = (text || 'Te adjunto estos archivos.') + `\n[Archivos adjuntos listos para guardar: ${l}]`; att = []; paintAtt() }
+    let bloques = [];
+    if (att.length) {
+      busy = true; paint(true);
+      att.forEach(f => files.set(f.name, f)); const lec = await leerAdjuntos(att); bloques = lec.bloques; att = []; paintAtt();
+      text = (text || 'Te adjunto estos archivos.') + `\n[Archivos adjuntos: ${lec.notas.join(' | ')}]`;
+    }
     busy = true; const base = hist.length;
-    hist.push({ role: 'user', content: text }); ui.push({ k: 'u', t: text }); paint(true);
+    if (bloques.length) quitarArchivosViejos();
+    hist.push({ role: 'user', content: bloques.length ? [{ type: 'text', text }, ...bloques] : text }); ui.push({ k: 'u', t: text.replace(/```[\s\S]*?```/g, '```…```') }); paint(true);
     try {
       for (let i = 0; i < MAXLOOP; i++) {
-        const r = await call();
+        let vivo = null;
+        const r = await call(d => { if (!vivo) { vivo = { k: 'b', t: '', vivo: 1 }; ui.push(vivo) } vivo.t += d; paint(true) });
         hist.push({ role: 'assistant', content: r.content });
-        const t = r.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim(); if (t) ui.push({ k: 'b', t });
+        const t = r.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
+        if (vivo) { if (t) vivo.t = t; else ui.splice(ui.indexOf(vivo), 1); delete vivo.vivo } else if (t) ui.push({ k: 'b', t });
         const uses = r.content.filter(b => b.type === 'tool_use');
         if (!uses.length) break;
         const out = [];
@@ -374,7 +411,7 @@
         if (i === MAXLOOP - 1) ui.push({ k: 'b', t: 'Hice varias acciones seguidas. Dime si quieres que continúe.' });
       }
     } catch (e) {
-      hist.length = base;
+      hist.length = base; ui = ui.filter(x => !x.vivo);
       if (e.code === 'codigo') { ui.push({ k: 'code', t: 'Este asistente pide un código de acceso. Escríbelo para continuar:' }); pendingText = text }
       else ui.push({ k: 'e', t: MSG[e.code] || 'No pude completar la solicitud (' + (e.code || 'error') + ').' });
     }
@@ -402,7 +439,7 @@
       else if (m.k === 'c') h += `<div class="yconf"><b>Confirma</b><div>${esc(m.t)}</div>${m.st === 'p' ? `<div class="r"><button type="button" class="go" data-yc="${m.id}:1">Sí, confirmar</button><button type="button" data-yc="${m.id}:0">No</button></div>` : `<div class="sm muted" style="margin-top:6px">${m.st === 'y' ? 'Confirmado' : 'Cancelado'}</div>`}</div>`;
       else if (m.k === 'code') h += `<div class="ym b"><p>${esc(m.t)}</p><div class="ycode"><input id="ycodein" type="password" autocomplete="off" aria-label="Código de acceso"><button type="button" data-ycode>Entrar</button></div></div>`;
     }
-    if (busy) h += '<div class="ydots" aria-label="Yerleny está escribiendo"><i></i><i></i><i></i></div>';
+    if (busy && !ui.some(x => x.vivo)) h += '<div class="ydots" aria-label="Yerleny está escribiendo"><i></i><i></i><i></i></div>';
     box.innerHTML = h; if (scroll) box.scrollTop = box.scrollHeight;
     const b = $y('#ysend'); if (b) b.disabled = busy;
   }
@@ -431,13 +468,22 @@
     });
   }
   function toggle(v) {
-    isOpen = v; $y('#ypanel').hidden = !v; $y('#yfab').hidden = v || !CUR; $y('#yfab').setAttribute('aria-expanded', String(v));
+    isOpen = v; $y('#yfab').classList.remove('ping'); $y('#ypanel').hidden = !v; $y('#yfab').hidden = v || !CUR; $y('#yfab').setAttribute('aria-expanded', String(v));
     if (v) { paint(true); setTimeout(() => $y('#yin').focus(), 30) } else $y('#yfab').focus();
+  }
+  /* Cada día, la primera vez que alguien entra, Yerleny le deja su resumen sin que lo pida. */
+  function resumenMatutino() {
+    if (!CUR || typeof resumenDia !== 'function') return;
+    const k = 'yerleny.resumen.' + CUR.u + '.' + plus(0); try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1') } catch (e) { return }
+    const r = resumenDia(); if (!r.n) return;
+    const h = new Date().getHours(), s = h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches', n = CUR.n.split(' ')[0].replace(/^(Top\.|Arq\.)$/, '');
+    ui.push({ k: 'b', t: `**${s}${n ? ', ' + n : ''}.** Esto es lo que veo hoy:\n` + r.lineas.map(x => '- ' + x).join('\n') + '\n¿Quieres que me encargue de algo?' });
+    persist(); const f = $y('#yfab'); if (f && !isOpen) f.classList.add('ping'); paint(true);
   }
   function sync() {
     build();
     const u = CUR ? CUR.u : null;
-    if (u !== user) { user = u; pend.forEach(r => r(false)); pend.clear(); if (u) load(); else { hist = []; ui = []; code = '' } if (isOpen && !u) isOpen = false; if (u) paint() }
+    if (u !== user) { user = u; pend.forEach(r => r(false)); pend.clear(); if (u) load(); else { hist = []; ui = []; code = '' } if (isOpen && !u) isOpen = false; if (u) { paint(); setTimeout(resumenMatutino, 1500) } }
     $y('#yfab').hidden = !CUR || isOpen; $y('#ypanel').hidden = !CUR || !isOpen;
   }
 
