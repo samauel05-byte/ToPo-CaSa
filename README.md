@@ -96,3 +96,9 @@ En **Administración → Actividad por usuario** (Jefe de departamento y Adminis
 ToPo-CaSa es instalable (Android: «Instalar app»; iPhone: «Compartir → Agregar a inicio») y funciona **sin internet** gracias a `sw.js`: tras la primera visita con señal, la app abre, inicia sesión y trabaja con los datos guardados en el dispositivo. Un aviso inferior indica cuando no hay conexión (Yerleny sí necesita internet). Los datos viven en cada dispositivo; compartirlos entre brigadas exige activar la nube.
 
 **Avisos:** en «Alertas → Activar avisos» el dispositivo recibe un resumen diario (salidas de hoy, calibraciones vencidas, entregas atrasadas, planos por aprobar), sin repetirlo. Funciona al abrir la app o mientras está abierta; los avisos con la app cerrada requieren un servidor de notificaciones push (nube).
+
+## Reportes
+
+- **Informe PDF de proyecto** (Solicitudes y proyectos → «Informe PDF»): datos generales, barra de avance, costos vs presupuesto (solo roles con acceso a Costos), salidas, planos, **mapa de los puntos levantados** y documentos. Se abre la impresión del navegador: elige «Guardar como PDF».
+- **Mapa de puntos** (Datos de campo → «Mapa»): plano a escala con norte, barra de escala, nombres y color por cota.
+- **Avance por proyecto**: nueva gráfica en Reportes y estadísticas.
