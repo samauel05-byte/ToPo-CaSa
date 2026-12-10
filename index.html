@@ -10,6 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="yerleny.css">
 <style>
+#offline{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:60;background:#12263a;color:#fff;padding:8px 14px;border-radius:999px;font-size:.82rem;box-shadow:0 6px 18px rgba(0,0,0,.25);max-width:92vw;text-align:center}#offline[hidden]{display:none}
 #lf .lbtn{position:relative;display:block;width:100%;box-sizing:border-box;margin-inline:auto;overflow:hidden;transition:width .35s cubic-bezier(.4,0,.2,1),border-radius .35s,background .25s,color .15s}
 #lf .lbtn.ld{width:44px;border-radius:50%;color:transparent;pointer-events:none}
 #lf .lbtn.ld::after{content:"";position:absolute;inset:0;margin:auto;width:20px;height:20px;border-radius:50%;border:3px solid rgba(42,32,0,.25);border-top-color:#2a2000;animation:lspin .7s linear infinite}
@@ -315,7 +316,7 @@ const ROLES={'Administrador':{mods:'*',w:'*'},'Jefe de departamento':{mods:'*',w
  'Dibujante':{mods:['panel','proyectos','equipos','campo','gabinete','archivo','personal','reportes'],w:['gabinete','archivo']},
  'Solo consulta':{mods:['panel','proyectos','programacion','equipos','campo','gabinete','archivo','personal','costos','reportes'],w:[]}};
 const allowed=m=>{const r=ROLES[CUR?.rol];return !!r&&(r.mods==='*'||r.mods.includes(m))};
-const FREE=new Set(['act-ver','act-csv','e-exp','s-day','s-all','c-exp','k-csv','aud-csv','r-print','d-view','d-dl','pl-hist','ir-p','p-sel','e-sel','e-hist','pl-sel','tab','alertas','r-copy','r-csv','logout','mypass','theme','view']);
+const FREE=new Set(['avisos-on','avisos-test','act-ver','act-csv','e-exp','s-day','s-all','c-exp','k-csv','aud-csv','r-print','d-view','d-dl','pl-hist','ir-p','p-sel','e-sel','e-hist','pl-sel','tab','alertas','r-copy','r-csv','logout','mypass','theme','view']);
 const modOf=a=>a==='campo'?'campo':a==='exportar'||a==='reset'?'admin':({per:'personal',p:'proyectos',s:'programacion',e:'equipos',c:'campo',pl:'gabinete',d:'archivo',k:'costos',u:'admin',cat:'admin'})[a.split('-')[0]];
 function canDo(a){if(FREE.has(a))return true;const r=ROLES[CUR?.rol];if(!r)return false;if(a==='pl-apr'||a==='pl-rej')return CUR.rol==='Jefe de departamento'||CUR.rol==='Administrador';return r.w==='*'||r.w.includes(modOf(a))}
 const jefes=()=>S.USR.filter(x=>x.rol==='Jefe de departamento'&&x.act!==false).length;
@@ -399,6 +400,14 @@ function alertas(){const a=[];
  S.SAL.filter(s=>s.estado==='Pendiente').forEach(s=>a.push({c:'info',t:`Salida sin confirmar: ${s.id}`,d:`${s.p} · ${s.fecha} ${s.hora}`,go:'programacion'}));
  S.PL.filter(p=>p.estado==='En revisión').forEach(p=>a.push({c:'info',t:`Plano en espera de aprobación: ${p.id}`,d:p.tit,go:'gabinete'}));
  return a}
+/* ---- Avisos del sistema y resumen del día ---- */
+function resumenDia(){const sal=S.SAL.filter(s=>s.fecha===plus(0)&&s.estado!=='Completada'),ven=S.EQ.filter(e=>daysTo(e.cal)<0),prox=S.EQ.filter(e=>{const d=daysTo(e.cal);return d>=0&&d<=7}),atr=S.P.filter(p=>p.estado!=='Entregado'&&daysTo(p.entrega)<0),rev=S.PL.filter(p=>p.estado==='En revisión');
+ const t=[];if(sal.length)t.push(`${sal.length} salida${sal.length>1?'s':''} hoy (${sal.map(s=>s.id+' '+s.hora).join(', ')})`);if(ven.length)t.push(`${ven.length} calibración${ven.length>1?'es':''} vencida${ven.length>1?'s':''} (${ven.map(e=>e.id).join(', ')})`);if(prox.length)t.push(`${prox.length} calibración${prox.length>1?'es':''} por vencer esta semana`);if(atr.length)t.push(`${atr.length} entrega${atr.length>1?'s':''} atrasada${atr.length>1?'s':''}`);if(rev.length)t.push(`${rev.length} plano${rev.length>1?'s':''} esperando aprobación`);
+ return{n:t.length,lineas:t,texto:t.join(' · ')}}
+const avisosOn=()=>'Notification' in window&&Notification.permission==='granted';
+async function notificar(titulo,cuerpo,go){if(!avisosOn())return false;try{const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(reg&&reg.showNotification){await reg.showNotification(titulo,{body:cuerpo,icon:'icon-192.png',badge:'favicon-32.png',tag:'topocasa-avisos',data:{go:go||'./'}});return true}new Notification(titulo,{body:cuerpo,icon:'icon-192.png'});return true}catch(e){return false}}
+async function avisoDiario(){if(!CUR||!avisosOn())return;const k='topocasa.avisos.'+CUR.u+'.'+plus(0),r=resumenDia();if(!r.n)return;const prev=localStorage.getItem(k);if(prev===r.texto)return;localStorage.setItem(k,r.texto);await notificar('ToPo-CaSa · Resumen de hoy',r.texto,'./#panel')}
+setInterval(avisoDiario,30*60*1000);setTimeout(avisoDiario,4000);
 const alertHTML=a=>a.length?a.map(x=>`<div class="alert" style="--c:var(--${x.c})"><b>${esc(x.t)}</b><div class="sm">${esc(x.d)} <a href="#${x.go}">Abrir</a></div></div>`).join(''):'<p class="muted">Sin alertas.</p>';
 
 const ICO={panel:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
@@ -642,7 +651,9 @@ const A={
 'aud-csv'(){csvDL('bitacora-'+iso(T0)+'.csv',[['Fecha','Usuario','Módulo','Acción']].concat(S.AUD.map(a=>[a.t,a.u,a.mod,a.txt])));toast('CSV descargado')},
 'k-csv'(){csvDL('costos-'+iso(T0)+'.csv',[['Proyecto','Personal','Combustible','Equipos','Viáticos','Costo real','Presupuesto','Facturación']].concat(S.P.map(p=>[p.id,...p.c,costo(p),p.pres,p.fact])));toast('CSV descargado')},
 'r-print'(){window.print()},
-'alertas'(){info('Alertas operativas',`<div class="list">${alertHTML(alertas())}</div>`)}
+'alertas'(){const sup='Notification' in window,st=sup?Notification.permission:'no';info('Alertas operativas',`<div class="list">${alertHTML(alertas())}</div><div class="card" style="margin-top:12px"><b>Avisos en este dispositivo</b><p class="sm muted" style="margin:4px 0 8px">${!sup?'Este navegador no admite avisos.':st==='granted'?'Activados: recibirás un resumen con las salidas del día y las calibraciones vencidas cuando abras la app.':st==='denied'?'Los bloqueaste en el navegador. Actívalos en los permisos del sitio.':'Recibe un resumen con las salidas del día y las calibraciones vencidas.'}</p>${sup&&st==='default'?'<button class="btn pri" data-act="avisos-on">Activar avisos</button>':''}${st==='granted'?'<button class="btn" data-act="avisos-test">Probar aviso</button>':''}</div>`)},
+'avisos-on'(){Notification.requestPermission().then(p=>{toast(p==='granted'?'Avisos activados':'No se activaron los avisos');if(p==='granted')avisoDiario();$('#dlg').open&&$('#dlg').close()})},
+'avisos-test'(){const r=resumenDia();notificar('ToPo-CaSa · Resumen de hoy',r.n?r.texto:'Sin pendientes para hoy.','./#panel').then(ok=>toast(ok?'Aviso enviado':'No se pudo mostrar el aviso'))}
 };
 
 document.addEventListener('click',e=>{if(e.target.closest('[data-close]'))return $('#dlg').close();if(e.target.closest('#dlg a'))$('#dlg').close();
@@ -733,5 +744,10 @@ if(CLOUD)loadSb().then(async()=>{sb=supabase.createClient(CFG.url,CFG.key);const
 else initUsers().then(()=>{const u=S.USR.find(x=>x.u===sessionStorage.getItem(SESS));CUR=u&&u.act!==false?u:null;gate()});
 </script>
 <script src="yerleny.js"></script>
+<div id="offline" hidden role="status">Sin conexión: trabajas con los datos guardados en este dispositivo. Yerleny necesita internet.</div>
+<script>
+(function(){const b=document.getElementById('offline'),f=()=>{b.hidden=navigator.onLine};addEventListener('online',f);addEventListener('offline',f);f();
+ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))})();
+</script>
 </body>
 </html>
