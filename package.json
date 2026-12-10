@@ -1,0 +1,11 @@
+{
+  "name": "topo-casa",
+  "private": true,
+  "description": "ToPo-CaSa: software de topografía (sitio estático + /api en Vercel)",
+  "scripts": {
+    "test": "node tests/run.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.50.0"
+  }
+}

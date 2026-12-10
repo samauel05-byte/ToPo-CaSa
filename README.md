@@ -108,3 +108,11 @@ ToPo-CaSa es instalable (Android: «Instalar app»; iPhone: «Compartir → Agre
 - **Informe PDF de proyecto** (Solicitudes y proyectos → «Informe PDF»): datos generales, barra de avance, costos vs presupuesto (solo roles con acceso a Costos), salidas, planos, **mapa de los puntos levantados** y documentos. Se abre la impresión del navegador: elige «Guardar como PDF».
 - **Mapa de puntos** (Datos de campo → «Mapa»): plano a escala con norte, barra de escala, nombres y color por cota.
 - **Avance por proyecto**: nueva gráfica en Reportes y estadísticas.
+
+## Pruebas automáticas
+```bash
+npm install
+npx playwright install chromium
+npm test
+```
+Abre el sitio en un navegador real y comprueba acceso, permisos por rol, informes, importación, Yerleny (con el modelo simulado, sin gastar cuota), uso sin conexión y la API `/api/yerleny`. En GitHub se ejecutan solas en cada PR (`.github/workflows/test.yml`).
